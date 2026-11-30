@@ -1,0 +1,2728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="light dark" />
+<title>MikroTik Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318212B'/%3E%3Cpath d='M7 20h4l3-9 4 13 3-8h4' fill='none' stroke='%233CCB9F' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem("mtmon-theme");
+      if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    } catch (e) { document.documentElement.dataset.theme = "light"; }
+  })();
+</script>
+<style>
+  :root {
+    --bg: #EDF0F3;
+    --surface: #FFFFFF;
+    --surface-2: #F5F7F9;
+    --surface-3: #E9EDF1;
+    --ink: #18212B;
+    --ink-2: #3D4753;
+    --muted: #677382;
+    --line: #D8DEE5;
+    --line-soft: #E7EBEF;
+    --rx: #0B8466;
+    --rx-soft: rgba(11, 132, 102, 0.14);
+    --tx: #5A45DB;
+    --tx-soft: rgba(90, 69, 219, 0.12);
+    --ok: #1D8F50;
+    --ok-soft: rgba(29, 143, 80, 0.12);
+    --warn: #A86A12;
+    --warn-soft: rgba(196, 128, 26, 0.14);
+    --bad: #BE3A34;
+    --bad-soft: rgba(190, 58, 52, 0.10);
+    --idle: #8A94A0;
+    --focus: #5A45DB;
+    --btn-ink: #18212B;
+    --btn-ink-text: #FFFFFF;
+    --shadow: 0 1px 2px rgba(24, 33, 43, 0.06), 0 1px 1px rgba(24, 33, 43, 0.04);
+    --radius-lg: 12px;
+    --radius: 8px;
+    --radius-sm: 6px;
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  :root[data-theme="dark"] {
+    --bg: #1A212B;
+    --surface: #222B36;
+    --surface-2: #1E2630;
+    --surface-3: #2A3440;
+    --ink: #E6EBF0;
+    --ink-2: #C3CCD6;
+    --muted: #93A0AE;
+    --line: #34404D;
+    --line-soft: #2C3743;
+    --rx: #3CCB9F;
+    --rx-soft: rgba(60, 203, 159, 0.16);
+    --tx: #A495FF;
+    --tx-soft: rgba(164, 149, 255, 0.16);
+    --ok: #43C47E;
+    --ok-soft: rgba(67, 196, 126, 0.14);
+    --warn: #E3A548;
+    --warn-soft: rgba(227, 165, 72, 0.15);
+    --bad: #F07A72;
+    --bad-soft: rgba(240, 122, 114, 0.13);
+    --idle: #7B8794;
+    --focus: #A495FF;
+    --btn-ink: #E6EBF0;
+    --btn-ink-text: #18212B;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.45;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .hidden { display: none !important; }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--mono); font-size: 12.5px; letter-spacing: -0.01em; }
+  .muted { color: var(--muted); }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+  a { color: inherit; }
+
+  /* ---------- Buttons & inputs ---------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    height: 34px; padding: 0 13px;
+    font: inherit; font-size: 13px; font-weight: 600;
+    color: var(--ink); background: var(--surface);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn svg { width: 15px; height: 15px; flex: none; }
+  .btn-primary { background: var(--btn-ink); color: var(--btn-ink-text); border-color: var(--btn-ink); }
+  .btn-primary:hover { border-color: var(--btn-ink); opacity: 0.92; }
+  .btn-quiet { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn-quiet:hover { color: var(--ink); border-color: var(--line); background: var(--surface); }
+  .btn-icon { width: 34px; padding: 0; justify-content: center; }
+  .btn-block { width: 100%; justify-content: center; height: 40px; font-size: 14px; }
+
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+  .input, .select {
+    width: 100%; height: 38px; padding: 0 11px;
+    font: inherit; font-size: 14px; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .input:focus, .select:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--tx-soft); }
+  .select { padding-right: 6px; }
+  .address-row { display: grid; grid-template-columns: 100px 1fr 84px; gap: 8px; }
+  .password-wrap { position: relative; }
+  .password-wrap .input { padding-right: 64px; }
+  .password-wrap .btn { position: absolute; right: 3px; top: 2px; height: 32px; }
+
+  .alert {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 10px 12px; border-radius: var(--radius);
+    font-size: 13px; line-height: 1.45; margin-bottom: 16px;
+    border: 1px solid transparent;
+  }
+  .alert svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+  .alert-error { background: var(--bad-soft); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
+  .alert-warn { background: var(--warn-soft); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+  .alert strong { font-weight: 650; }
+
+  /* ---------- Brand ---------- */
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark { width: 30px; height: 30px; flex: none; }
+  .brand-name { font-family: var(--font-display); font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
+  .brand-version { color: var(--muted); font-size: 12px; }
+
+  /* ---------- Sign-in view ---------- */
+  .signin {
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 40px 20px;
+  }
+  .signin-top { width: 100%; max-width: 980px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 36px; }
+  .signin-grid {
+    width: 100%; max-width: 980px;
+    display: grid; grid-template-columns: 1fr 400px; gap: 20px; align-items: start;
+  }
+  @media (max-width: 860px) { .signin-grid { grid-template-columns: 1fr; } .signin-form-panel { order: -1; } }
+  .panel {
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow);
+  }
+  .panel-pad { padding: 24px; }
+  .panel h2 { font-family: var(--font-display); font-size: 20px; font-weight: 650; letter-spacing: -0.015em; margin: 0 0 6px; }
+  .panel .lede { color: var(--muted); margin: 0 0 22px; max-width: 60ch; }
+  .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .form-note { margin: 16px 0 0; font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; }
+  .form-note svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+
+  .router-list { display: flex; flex-direction: column; gap: 8px; max-height: 440px; overflow-y: auto; }
+  .router-item {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center;
+    width: 100%; text-align: left; font: inherit; color: inherit;
+    padding: 12px 14px; background: var(--surface-2);
+    border: 1px solid var(--line-soft); border-radius: var(--radius); cursor: pointer;
+  }
+  .router-item:hover { border-color: var(--muted); }
+  .router-item[aria-pressed="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); background: var(--surface); }
+  .router-glyph {
+    grid-row: span 2; width: 34px; height: 34px; border-radius: 8px;
+    display: grid; place-items: center; background: var(--surface-3); color: var(--ink-2);
+  }
+  .router-glyph svg { width: 18px; height: 18px; }
+  .router-title { font-weight: 650; }
+  .router-board { font-size: 12px; color: var(--muted); justify-self: end; }
+  .router-note { grid-column: 2 / 4; font-size: 12px; color: var(--tx); }
+  .router-meta strong { color: var(--ink); font-weight: 650; }
+  .router-meta { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 12.5px; }
+  .empty {
+    padding: 28px 18px; text-align: center; color: var(--muted);
+    border: 1px dashed var(--line); border-radius: var(--radius);
+  }
+  .empty strong { display: block; color: var(--ink-2); margin-bottom: 4px; }
+  .scan-pulse { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--rx); margin-right: 8px; animation: pulse 1.6s ease-in-out infinite; }
+
+  /* ---------- Dashboard ---------- */
+  .appbar {
+    position: sticky; top: 0; z-index: 20;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .appbar-inner {
+    max-width: 1600px; margin: 0 auto; padding: 10px 24px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .appbar-spacer { flex: 1; }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--idle); }
+  .live[data-state="ok"] .live-dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .live[data-state="busy"] .live-dot { background: var(--ok); animation: pulse 1s ease-in-out infinite; }
+  .live[data-state="error"] .live-dot { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+  .live[data-state="error"] { color: var(--bad); }
+
+  .page { max-width: 1600px; margin: 0 auto; padding: 24px; }
+
+  .router-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: end;
+    margin-bottom: 24px;
+  }
+  .router-name { font-family: var(--font-display); font-size: 30px; line-height: 1.1; font-weight: 650; letter-spacing: -0.025em; margin: 0; overflow-wrap: anywhere; }
+  .router-sub { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 13px; }
+  .router-sub b { color: var(--ink-2); font-weight: 600; }
+  .vitals { display: flex; gap: 28px; align-items: flex-end; }
+  .vital { min-width: 120px; }
+  .vital-label { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; }
+  .vital-value { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  .meter { height: 4px; border-radius: 4px; background: var(--surface-3); margin-top: 6px; overflow: hidden; }
+  .meter > i { display: block; height: 100%; width: 0; background: var(--ink-2); border-radius: 4px; transition: width 0.4s ease; }
+  .meter[data-level="warn"] > i { background: var(--warn); }
+  .meter[data-level="bad"] > i { background: var(--bad); }
+  @media (max-width: 980px) { .router-head { grid-template-columns: 1fr; } .vitals { flex-wrap: wrap; gap: 18px 28px; } }
+
+  .section { margin-bottom: 28px; }
+  .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+  .section-title { font-family: var(--font-display); font-size: 17px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+  .section-title .count { color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .section-hint { font-size: 12.5px; color: var(--muted); }
+  .legend { display: inline-flex; gap: 14px; font-size: 12.5px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 3px; border-radius: 2px; }
+  .legend .l-rx { background: var(--rx); }
+  .legend .l-tx { background: var(--tx); }
+
+  /* Port cards: the one bold element, a live trace per interface */
+  .ports { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .port {
+    position: relative; display: block; width: 100%; text-align: left;
+    font: inherit; color: inherit; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    padding: 12px 14px 0; overflow: hidden; box-shadow: var(--shadow);
+  }
+  .port:hover { border-color: var(--muted); }
+  .port[aria-pressed="true"] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+  .port.down { background: var(--surface-2); box-shadow: none; }
+  .port.down .port-rates, .port.down .spark { opacity: 0.45; }
+  .port-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .port-name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .port-type { margin-left: auto; font-size: 11.5px; color: var(--muted); background: var(--surface-3); border-radius: 4px; padding: 1px 6px; flex: none; }
+  .port-comment { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 17px; }
+  .port-rates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .rate { display: flex; flex-direction: column; }
+  .rate small { font-size: 11.5px; color: var(--muted); }
+  .rate b { font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
+  .rate-rx b { color: var(--rx); }
+  .rate-tx b { color: var(--tx); }
+  .spark { display: block; width: calc(100% + 28px); height: 42px; margin: 6px -14px 0; }
+  .spark .a-rx { fill: var(--rx-soft); }
+  .spark .l-rx { fill: none; stroke: var(--rx); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .spark .l-tx { fill: none; stroke: var(--tx); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-dasharray: 3 2; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--idle); }
+  .dot-up { background: var(--ok); }
+
+  /* Toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  .search { position: relative; flex: 1 1 280px; max-width: 440px; }
+  .search svg { position: absolute; left: 11px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search .input { padding-left: 34px; padding-right: 34px; height: 36px; }
+  .kbd {
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    font-family: var(--mono); font-size: 11px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; line-height: 17px;
+  }
+  .segmented { display: inline-flex; background: var(--surface-3); border-radius: var(--radius); padding: 3px; gap: 2px; }
+  .segmented button {
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--muted);
+    border: 0; background: transparent; border-radius: 6px; padding: 5px 11px; cursor: pointer;
+    display: inline-flex; gap: 6px; align-items: center;
+  }
+  .segmented button:hover { color: var(--ink); }
+  .segmented button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+  .segmented .n { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .toolbar-end { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .select-compact { height: 34px; width: auto; font-size: 13px; padding: 0 8px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px;
+    border-radius: 999px; background: var(--tx-soft); color: var(--tx); font-size: 12.5px; font-weight: 600;
+  }
+  .chip button { border: 0; background: transparent; color: inherit; cursor: pointer; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
+  .chip button:hover { background: var(--tx-soft); }
+  .chip svg { width: 12px; height: 12px; }
+
+  /* Table */
+  .table-wrap {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
+    overflow: auto; max-height: calc(100vh - 150px); box-shadow: var(--shadow);
+  }
+  table { width: 100%; min-width: 1320px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: var(--surface-2); color: var(--muted);
+    font-size: 12.5px; font-weight: 600; text-align: left;
+    padding: 0 12px; height: 38px;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    user-select: none; cursor: pointer;
+  }
+  thead th:hover, thead th[aria-sort="ascending"], thead th[aria-sort="descending"] { color: var(--ink); }
+  thead th:focus-visible { outline-offset: -2px; }
+  .sort-icon { display: inline-block; width: 12px; margin-left: 4px; color: var(--focus); }
+  .col-resizer { position: absolute; top: 8px; right: 0; width: 8px; height: calc(100% - 16px); cursor: col-resize; z-index: 3; border-right: 1px solid var(--line); }
+  .col-resizer:hover, .col-resizer.resizing { border-right: 2px solid var(--focus); }
+  body.col-resizing { cursor: col-resize !important; user-select: none !important; }
+  tbody td {
+    padding: 0 12px; height: 46px;
+    border-bottom: 1px solid var(--line-soft);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--ink-2);
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: var(--surface-2); }
+  td.cell-name { color: var(--ink); font-weight: 600; }
+  td.cell-name .unnamed { color: var(--muted); font-weight: 500; font-style: italic; }
+  .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+  .status .dot { width: 7px; height: 7px; }
+  .status-Online { color: var(--ok); }
+  .status-Online .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+  .status-Stale { color: var(--warn); }
+  .status-Stale .dot { background: var(--warn); }
+  .status-Idle { color: var(--muted); }
+  .port-tag { font-family: var(--mono); font-size: 12px; background: var(--surface-3); color: var(--ink-2); padding: 2px 7px; border-radius: 5px; }
+  .vendor-private { color: var(--tx); }
+  .vendor-unknown { color: var(--muted); }
+  .traffic { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 12.5px; align-items: center; }
+  .traffic .rx { color: var(--rx); }
+  .traffic .tx { color: var(--tx); }
+  .traffic .bar { grid-column: 1 / -1; height: 3px; border-radius: 3px; background: var(--surface-3); overflow: hidden; display: flex; }
+  .traffic .bar i { display: block; height: 100%; }
+  .traffic .bar .b-rx { background: var(--rx); }
+  .traffic .bar .b-tx { background: var(--tx); }
+  .idle-val { color: var(--idle); }
+  .table-empty td { height: 140px; text-align: center; color: var(--muted); white-space: normal; }
+  .table-empty strong { display: block; color: var(--ink-2); margin-bottom: 4px; font-size: 14px; }
+  .skeleton { display: block; height: 10px; border-radius: 4px; background: var(--surface-3); width: 70%; animation: pulse 1.4s ease-in-out infinite; }
+
+  .footnote { margin-top: 14px; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 20px; }
+
+  /* Internet usage + top devices */
+  .overview { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; margin-bottom: 28px; }
+  @media (max-width: 1100px) { .overview { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 18px 20px; min-width: 0; }
+  .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 16px; }
+  .card-tools { display: flex; gap: 6px; align-items: center; }
+  .usage-stats { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 18px; align-items: end; }
+  @media (max-width: 640px) { .usage-stats { grid-template-columns: 1fr 1fr; } .ustat-main { grid-column: 1 / -1; } }
+  .ustat-label { font-size: 12.5px; color: var(--muted); margin-bottom: 2px; }
+  .ustat-down { display: flex; align-items: baseline; gap: 6px; color: var(--rx); }
+  .ustat-down b { font-family: var(--font-display); font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+  .ustat-main .ustat-down b { font-size: 44px; line-height: 1; letter-spacing: -0.035em; }
+  .ustat-down .arrow { font-weight: 600; }
+  .ustat-down .unit-note { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+  .ustat-up { margin-top: 4px; font-size: 13px; color: var(--tx); font-weight: 600; }
+  .ustat-up span { color: var(--muted); font-weight: 500; }
+  .usage-chart { margin-top: 18px; }
+  .usage-chart svg { display: block; width: 100%; height: 96px; overflow: visible; }
+  .usage-chart .bar-rx { fill: var(--rx); }
+  .usage-chart .bar-tx { fill: var(--tx); opacity: 0.75; }
+  .usage-chart .est .bar-rx, .usage-chart .est .bar-tx { opacity: 0.4; }
+  .usage-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+  .usage-chart .bar-bg { fill: transparent; }
+  .usage-chart .bar-bg:hover { fill: var(--surface-3); }
+  .usage-chart .baseline { stroke: var(--line); }
+  .chart-axis { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+
+  .top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .top-item {
+    display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; align-items: start;
+    width: 100%; text-align: left; font: inherit; color: inherit;
+    padding: 9px 10px; border: 0; border-radius: var(--radius); background: transparent; cursor: pointer;
+  }
+  .top-item:hover { background: var(--surface-2); }
+  .top-rank {
+    width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 12.5px; font-weight: 700; color: var(--ink-2); background: var(--surface-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .top-item:first-child .top-rank { background: var(--btn-ink); color: var(--btn-ink-text); }
+  .top-line { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .top-name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-name .unnamed { color: var(--muted); font-style: italic; font-weight: 500; }
+  .top-total { font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .top-bar { height: 6px; border-radius: 6px; background: var(--surface-3); margin: 6px 0 5px; display: flex; overflow: hidden; }
+  .top-bar i { display: block; height: 100%; }
+  .top-bar .b-rx { background: var(--rx); }
+  .top-bar .b-tx { background: var(--tx); }
+  .top-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 12.5px; color: var(--muted); }
+  .top-sub .vals { display: flex; gap: 12px; font-variant-numeric: tabular-nums; }
+  .top-sub .rx { color: var(--rx); font-weight: 600; }
+  .top-sub .tx { color: var(--tx); font-weight: 600; }
+  .top-sub .ident { display: flex; gap: 10px; min-width: 0; }
+  .segmented.small button { font-size: 12.5px; padding: 4px 9px; }
+
+  .check { display: flex; align-items: center; gap: 9px; font-size: 13.5px; color: var(--ink-2); margin: -2px 0 16px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--tx); margin: 0; }
+  .check small { display: block; color: var(--muted); font-size: 12px; }
+
+
+  /* Device controls */
+  .status-Blocked { color: var(--bad); }
+  .status-Blocked .dot { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+  .limit-tag {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 2px;
+    font-size: 11.5px; font-weight: 600; color: var(--warn);
+  }
+  .limit-tag svg { width: 12px; height: 12px; }
+  .btn-sm { height: 28px; padding: 0 9px; font-size: 12.5px; gap: 5px; }
+  .btn-sm svg { width: 13px; height: 13px; }
+  .btn-vpn { color: var(--muted); }
+  .btn-vpn[aria-pressed="true"] { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+  @media (min-width: 641px) { /* keep the VPN and Manage buttons in view while the table scrolls sideways */
+    td.cell-actions, thead th.th-actions { position: sticky; right: 0; box-shadow: -1px 0 0 var(--line); }
+    td.cell-actions { background: var(--surface); }
+    thead th.th-actions { z-index: 4; }
+  }
+  .vpn-card { margin-bottom: 18px; }
+  .vpn-sub { margin: 16px 0 4px; font-size: 14px; }
+  .vpn-form { display: flex; gap: 8px; margin-top: 12px; max-width: 520px; }
+  .vpn-form .input { flex: 1; min-width: 0; }
+  .vpn-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); max-width: 520px; }
+  .vpn-row:first-child { border-top: 0; }
+  .vpn-row small { display: block; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .row-actions { display: inline-flex; gap: 6px; align-items: center; }
+  .btn-danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+  .btn-danger:hover { border-color: var(--bad); background: var(--bad-soft); }
+  .control-state {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 4px 0 11px;
+    border-radius: var(--radius); background: var(--warn-soft); color: var(--warn);
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }
+  .control-state svg { width: 14px; height: 14px; }
+  .control-state .btn { height: 26px; color: var(--warn); }
+  td.cell-actions { padding: 0 8px; text-overflow: clip; }
+
+  .top-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+  .top-row .manage { opacity: 0.7; }
+  .top-row:hover .manage, .top-row .manage:focus-visible { opacity: 1; }
+  .top-flags { display: inline-flex; gap: 6px; margin-left: 8px; vertical-align: 1px; }
+  .flag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+  .flag-limit { color: var(--warn); background: var(--warn-soft); }
+  .flag-vpn { color: var(--ok); background: var(--ok-soft); }
+  .vpn-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--ok); }
+  .m-vpn-state { font-weight: 600; }
+  .m-vpn-state.up { color: var(--ok); }
+  .m-vpn-state.down { color: var(--warn); }
+  .flag-block { color: var(--bad); background: var(--bad-soft); }
+
+  dialog.dialog {
+    width: min(460px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--line);
+    border-radius: 14px; background: var(--surface); color: var(--ink);
+    box-shadow: 0 24px 60px rgba(10, 16, 24, 0.28);
+  }
+  dialog.dialog-wide { width: min(560px, calc(100vw - 32px)); }
+  dialog.dialog::backdrop { background: rgba(14, 20, 28, 0.45); backdrop-filter: blur(2px); }
+  .dialog-body { padding: 22px 24px 20px; }
+  .dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+  .dialog h2 { font-family: var(--font-display); font-size: 19px; font-weight: 650; letter-spacing: -0.015em; margin: 0; }
+  .dialog-sub { margin-top: 4px; color: var(--muted); font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .dialog .lede { color: var(--muted); margin: 6px 0 18px; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+  .m-block { border-top: 1px solid var(--line-soft); padding: 16px 0; }
+  .m-block:first-of-type { border-top: 0; padding-top: 4px; }
+  .m-block h3 { margin: 0 0 3px; font-size: 14px; font-weight: 650; }
+  .m-block p { margin: 0; font-size: 13px; color: var(--muted); }
+  .m-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .m-state-off { color: var(--bad) !important; font-weight: 600; }
+  .limit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .limit-grid .field { margin-bottom: 10px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; font-size: 12.5px; color: var(--muted); }
+  .presets button {
+    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2);
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer;
+  }
+  .presets button:hover { border-color: var(--muted); }
+  .m-note { font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; margin: 0; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+  .m-note svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50;
+    background: var(--btn-ink); color: var(--btn-ink-text); padding: 10px 16px; border-radius: 10px;
+    font-size: 13.5px; font-weight: 600; box-shadow: 0 12px 30px rgba(10, 16, 24, 0.3);
+    max-width: calc(100vw - 32px);
+  }
+
+
+  /* Section tabs */
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 0 0 22px; overflow-x: auto; scrollbar-width: none; }
+  .tabs button {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 0;
+    padding: 10px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
+    white-space: nowrap; display: inline-flex; align-items: center; gap: 7px;
+  }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .tab-badge {
+    min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--bad); color: #fff;
+    font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums;
+  }
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .grid-2 { grid-template-columns: 1fr; } }
+  .stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .note { font-size: 12.5px; color: var(--muted); margin: -6px 0 14px; max-width: 70ch; }
+  .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 20px; margin: 0; font-size: 13.5px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .pill-ok { background: var(--ok-soft); color: var(--ok); }
+  .pill-bad { background: var(--bad-soft); color: var(--bad); }
+  .pill-muted { background: var(--surface-3); color: var(--muted); }
+
+  .alert-item { display: grid; grid-template-columns: 4px minmax(0, 1fr) auto; gap: 0 14px; padding: 12px 0; border-top: 1px solid var(--line-soft); align-items: start; }
+  .alert-item:first-child { border-top: 0; padding-top: 0; }
+  .alert-item .sev { align-self: stretch; border-radius: 4px; background: var(--bad); }
+  .alert-item.acked .sev { background: var(--warn); }
+  .alert-title { font-weight: 650; }
+  .alert-detail { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+  .alert-meta { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .all-clear { display: flex; align-items: center; gap: 10px; color: var(--ok); font-weight: 600; padding: 6px 0; }
+  .all-clear .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+
+  .channel { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+  .channel:first-child { border-top: 0; padding-top: 0; }
+  .channel-name { font-weight: 650; }
+  .channel-url { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .channel-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .chip-sm { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 4px; background: var(--surface-3); color: var(--ink-2); }
+  .status-ok { color: var(--ok); } .status-bad { color: var(--bad); }
+
+  .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
+  .check-list { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 4px; }
+  .check-list label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 500; color: var(--ink-2); margin: 0; }
+  .radio-row { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13.5px; }
+  .radio-row label { display: inline-flex; gap: 6px; align-items: center; font-weight: 500; color: var(--ink-2); margin: 0; }
+  .help-list { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); font-family: var(--mono); }
+  details.help summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+
+  .stat-row { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 12px; }
+  .stat-row small { display: block; font-size: 12px; color: var(--muted); }
+  .stat-row b { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .ping-chart svg { display: block; width: 100%; height: 170px; }
+  .ping-chart .rtt { fill: none; stroke: var(--rx); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+  .ping-chart .rtt-area { fill: var(--rx-soft); }
+  .ping-chart .lossbar { fill: var(--bad); opacity: 0.7; }
+  .ping-chart .grid { stroke: var(--line-soft); vector-effect: non-scaling-stroke; }
+
+  .data-table { min-width: 0; table-layout: auto; }
+  .data-table thead th { cursor: default; }
+  .data-table tbody td { height: auto; padding: 9px 12px; white-space: normal; vertical-align: top; font-size: 13px; }
+  .data-table td.nowrap { white-space: nowrap; }
+  .data-table tr.dim td { opacity: 0.5; }
+  .data-table tr.row-error td { background: var(--bad-soft); }
+  .data-table tr.row-warn td { background: var(--warn-soft); }
+  .table-wrap.tall { max-height: calc(100vh - 220px); }
+  .topic { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--surface-3); color: var(--ink-2); margin: 0 4px 2px 0; }
+  .act { font-weight: 700; font-size: 12px; text-transform: none; }
+  .act-accept, .act-fasttrack-connection, .act-masquerade, .act-dst-nat, .act-src-nat { color: var(--ok); }
+  .act-drop, .act-reject, .act-tarpit { color: var(--bad); }
+  .tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-left: 6px; }
+  .tag-managed { background: var(--tx-soft); color: var(--tx); }
+  .tag-dyn, .tag-off { background: var(--surface-3); color: var(--muted); }
+  .tool-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+  .tool-form .field { margin: 0; min-width: 120px; }
+  .tool-form .field.grow { flex: 1 1 220px; }
+  .tool-summary { margin: 14px 0 10px; font-weight: 600; }
+  .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+
+  /* Blocked apps */
+  .app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 12px 0 10px; }
+  .app-tile { position: relative; display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid var(--line);
+    border-radius: var(--radius); background: var(--surface-2); font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; margin: 0; }
+  .app-tile input { width: 15px; height: 15px; margin: 0; accent-color: var(--bad); flex: none; }
+  .app-tile:has(input:checked) { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); background: var(--bad-soft); color: var(--bad); }
+  .app-tile:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .m-hint { font-size: 12px !important; margin-top: 2px !important; }
+  .flag-apps { color: var(--bad); background: var(--bad-soft); }
+  .apps-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--bad); }
+
+
+  /* Internet provider (WAN tab) */
+  .isp-card { margin-bottom: 14px; }
+  .isp-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 36px; align-items: start; }
+  @media (max-width: 820px) { .isp-grid { grid-template-columns: 1fr; } }
+  .isp-ip { font-family: var(--font-display); font-size: 34px; line-height: 1.1; font-weight: 650; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .isp-ip.pending { color: var(--muted); }
+  .isp-name { font-size: 17px; font-weight: 600; margin-top: 6px; }
+  .isp-name.bad { color: var(--bad); font-size: 14px; font-weight: 600; }
+  .isp-meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .isp-flags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .isp-foot { margin: 16px 0 0; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+  @media (max-width: 640px) {
+    .page { padding: 16px; }
+    .appbar-inner { padding: 10px 16px; gap: 10px; }
+    .brand-version, .live-text, .appbar .brand-name, #controlStateText { display: none; }
+    #unlockBtn, #logoutBtn { font-size: 0; gap: 0; width: 34px; padding: 0; justify-content: center; }
+    .toolbar .segmented { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .segmented button { flex: none; }
+    .top-row .btn-vpn { height: 34px; }
+    .top-row .manage { font-size: 0; gap: 0; width: 34px; height: 34px; padding: 0; justify-content: center; opacity: 1; }
+    .top-row .manage svg { width: 16px; height: 16px; }
+    .top-item { padding: 9px 4px; gap: 10px; }
+    .card { padding: 16px 14px; }
+    .usage-chart svg { height: 72px; }
+    dialog.dialog .limit-grid { grid-template-columns: 1fr; gap: 0; }
+    .m-row { flex-direction: column; align-items: stretch; }
+    .router-name { font-size: 24px; }
+    .toolbar-end { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-router" viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 16.5h.01M11 16.5h.01M12 13V9m-4-3a5.7 5.7 0 0 1 8 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v5.5M12 16.5h.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4.5 17a8 8 0 1 1 15 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 15 3.5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-mark" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="var(--btn-ink)"/><path d="M7 20h4l3-9 4 13 3-8h4" fill="none" stroke="var(--rx)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<!-- ==================== Sign-in and discovery ==================== -->
+<main id="loginView" class="signin hidden">
+  <div class="signin-top">
+    <div class="brand">
+      <svg class="brand-mark" aria-hidden="true"><use href="#i-mark"/></svg>
+      <span class="brand-name">MikroTik Monitor</span>
+      <span class="brand-version">v7.6.2</span>
+    </div>
+    <button type="button" class="btn btn-quiet btn-icon theme-toggle" aria-label="Switch color theme"><svg><use href="#i-moon"/></svg></button>
+  </div>
+
+  <div class="signin-grid">
+    <section class="panel panel-pad" aria-labelledby="discoverTitle">
+      <div class="panel-head">
+        <div>
+          <h2 id="discoverTitle">Routers on this network</h2>
+          <p class="lede">MikroTik devices that announce themselves on your local network appear here. Select one to use its address.</p>
+        </div>
+        <button type="button" id="probeBtn" class="btn"><svg><use href="#i-refresh"/></svg>Scan again</button>
+      </div>
+      <div id="discoveryWarn" class="alert alert-warn hidden" role="status"></div>
+      <div id="routerList" class="router-list" aria-live="polite">
+        <div class="empty"><span class="scan-pulse"></span>Looking for routers…</div>
+      </div>
+    </section>
+
+    <section class="panel panel-pad signin-form-panel" aria-labelledby="signinTitle">
+      <h2 id="signinTitle">Connect to a router</h2>
+      <p class="lede">Uses the RouterOS v7 REST API.</p>
+      <div id="loginError" class="alert alert-error hidden" role="alert"></div>
+
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="hostInput">Router address</label>
+          <div class="address-row">
+            <select id="protoInput" class="select" aria-label="Protocol">
+              <option value="https" selected>HTTPS</option>
+              <option value="http">HTTP</option>
+            </select>
+            <input type="text" id="hostInput" class="input" value="192.168.88.1" placeholder="192.168.88.1" autocomplete="off" spellcheck="false" required />
+            <input type="number" id="portInput" class="input num" value="443" min="1" max="65535" aria-label="Port" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="userInput">Username</label>
+          <input type="text" id="userInput" class="input" value="dashboard" autocomplete="username" spellcheck="false" required />
+        </div>
+        <div class="field">
+          <label for="passInput">Password</label>
+          <div class="password-wrap">
+            <input type="password" id="passInput" class="input" autocomplete="current-password" />
+            <button type="button" id="passToggle" class="btn btn-quiet" aria-pressed="false">Show</button>
+          </div>
+        </div>
+        <label class="check hidden" id="rememberRow">
+          <input type="checkbox" id="rememberInput" checked />
+          <span>Connect automatically when the app starts<small>The password is stored encrypted on this device.</small></span>
+        </label>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">Connect</button>
+      </form>
+      <p class="form-note"><svg aria-hidden="true"><use href="#i-lock"/></svg><span>A read-only router user is enough for monitoring. Speed limits and disconnecting devices ask separately for a user that can make changes.</span></p>
+    </section>
+  </div>
+</main>
+
+<!-- ==================== Dashboard ==================== -->
+<div id="dashboardView" class="hidden">
+  <header class="appbar">
+    <div class="appbar-inner">
+      <div class="brand">
+        <svg class="brand-mark" aria-hidden="true"><use href="#i-mark"/></svg>
+        <span class="brand-name">MikroTik Monitor</span>
+        <span class="brand-version">v7.6.2</span>
+      </div>
+      <div class="appbar-spacer"></div>
+      <span id="liveStatus" class="live" data-state="busy" role="status"><span class="live-dot"></span><span class="live-text" id="liveText">Connecting…</span></span>
+      <select id="refreshInterval" class="select select-compact" aria-label="Refresh interval">
+        <option value="0">Paused</option>
+        <option value="5000" selected>Every 5 s</option>
+        <option value="15000">Every 15 s</option>
+        <option value="30000">Every 30 s</option>
+      </select>
+      <button type="button" id="refreshBtn" class="btn btn-icon" aria-label="Refresh now" title="Refresh now"><svg><use href="#i-refresh"/></svg></button>
+      <button type="button" class="btn btn-icon theme-toggle" aria-label="Switch color theme" title="Switch color theme"><svg><use href="#i-moon"/></svg></button>
+      <span id="controlState" class="control-state hidden" role="status"><svg aria-hidden="true"><use href="#i-unlock"/></svg><span id="controlStateText"></span><button type="button" id="lockBtn" class="btn btn-quiet btn-sm">Lock</button></span>
+      <button type="button" id="unlockBtn" class="btn" title="Unlock speed limits and disconnecting devices" aria-label="Unlock controls"><svg><use href="#i-lock"/></svg>Unlock controls</button>
+      <button type="button" id="logoutBtn" class="btn" aria-label="Disconnect from router" title="Disconnect from router"><svg><use href="#i-logout"/></svg>Disconnect</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="router-head" aria-label="Router">
+      <div>
+        <h1 class="router-name" id="routerTitle">Router</h1>
+        <div class="router-sub" id="routerSub"></div>
+      </div>
+      <div class="vitals">
+        <div class="vital">
+          <div class="vital-label">CPU <span id="cpuCores"></span></div>
+          <div class="vital-value num" id="cpuValue">—</div>
+          <div class="meter" id="cpuMeter"><i></i></div>
+        </div>
+        <div class="vital">
+          <div class="vital-label">Memory <span id="memDetail" class="num"></span></div>
+          <div class="vital-value num" id="memValue">—</div>
+          <div class="meter" id="memMeter"><i></i></div>
+        </div>
+        <div class="vital">
+          <div class="vital-label">Devices online</div>
+          <div class="vital-value num" id="onlineValue">—</div>
+          <div class="meter" id="onlineMeter"><i></i></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="dashError" class="alert alert-error hidden" role="alert"></div>
+
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+      <button type="button" role="tab" data-tab="alerts" aria-selected="false">Alerts <span class="tab-badge hidden" id="alertBadge"></span></button>
+      <button type="button" role="tab" data-tab="wan" aria-selected="false">WAN</button>
+      <button type="button" role="tab" data-tab="logs" aria-selected="false">Logs</button>
+      <button type="button" role="tab" data-tab="firewall" aria-selected="false">Firewall</button>
+      <button type="button" role="tab" data-tab="tools" aria-selected="false">Tools</button>
+    </nav>
+
+    <div class="tab-page" data-page="overview">
+    <section class="overview">
+      <div class="card" aria-labelledby="usageTitle">
+        <div class="card-head">
+          <h2 class="section-title" id="usageTitle">Internet usage</h2>
+          <div class="card-tools">
+            <select id="wanSelect" class="select select-compact" aria-label="Interface counted as internet" title="Interface counted as internet"></select>
+            <button type="button" id="usageResetBtn" class="btn btn-quiet">Reset</button>
+          </div>
+        </div>
+        <div class="usage-stats">
+          <div class="ustat ustat-main">
+            <div class="ustat-label">Downloaded today</div>
+            <div class="ustat-down"><span class="arrow" aria-hidden="true">↓</span><b class="num" id="uTodayRx">—</b></div>
+            <div class="ustat-up num">↑ <b id="uTodayTx">—</b> <span>uploaded</span></div>
+          </div>
+          <div class="ustat">
+            <div class="ustat-label" id="uMonthLabel">This month</div>
+            <div class="ustat-down"><span class="arrow" aria-hidden="true">↓</span><b class="num" id="uMonthRx">—</b></div>
+            <div class="ustat-up num">↑ <b id="uMonthTx">—</b></div>
+          </div>
+          <div class="ustat">
+            <div class="ustat-label" id="uTotalLabel">Since reset</div>
+            <div class="ustat-down"><span class="arrow" aria-hidden="true">↓</span><b class="num" id="uTotalRx">—</b></div>
+            <div class="ustat-up num">↑ <b id="uTotalTx">—</b></div>
+          </div>
+        </div>
+        <div class="usage-chart" id="usageChart" aria-label="Download and upload for the last 14 days"></div>
+        <div class="usage-note"><span id="usageNote"></span><button type="button" id="usageRecBtn" class="btn btn-sm hidden"></button></div>
+      </div>
+
+      <div class="card" aria-labelledby="topTitle">
+        <div class="card-head">
+          <h2 class="section-title" id="topTitle">Top 5 devices</h2>
+          <div class="segmented small" role="group" aria-label="Rank devices by">
+            <button type="button" data-top="speed" aria-pressed="true">Speed now</button>
+            <button type="button" data-top="today" aria-pressed="false">Data today</button>
+          </div>
+        </div>
+        <ol class="top-list" id="topList"></ol>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="portsTitle">
+      <div class="section-head">
+        <h2 class="section-title" id="portsTitle">Interfaces<span class="count num" id="portCount"></span></h2>
+        <div class="legend"><span><i class="l-rx"></i>Download (Rx)</span><span><i class="l-tx"></i>Upload (Tx)</span><span class="section-hint">Select an interface to filter devices</span></div>
+      </div>
+      <div id="ifaceGrid" class="ports"></div>
+    </section>
+
+    <section class="section" aria-labelledby="devicesTitle">
+      <div class="section-head">
+        <h2 class="section-title" id="devicesTitle">Devices<span class="count num" id="deviceCount"></span></h2>
+      </div>
+      <div class="toolbar">
+        <div class="search">
+          <svg aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="searchInput" class="input" placeholder="Search name, IP, MAC, vendor or port" aria-label="Search devices" spellcheck="false" />
+          <span class="kbd" aria-hidden="true">/</span>
+        </div>
+        <div class="segmented" role="group" aria-label="Filter devices">
+          <button type="button" data-filter="ALL" aria-pressed="true">All <span class="n" id="countAll">0</span></button>
+          <button type="button" data-filter="ONLINE" aria-pressed="false">Online <span class="n" id="countOnline">0</span></button>
+          <button type="button" data-filter="STATIC" aria-pressed="false">Static <span class="n" id="countStatic">0</span></button>
+          <button type="button" data-filter="DHCP" aria-pressed="false">DHCP <span class="n" id="countDhcp">0</span></button>
+          <button type="button" data-filter="MANAGED" aria-pressed="false" title="Devices with a speed limit, blocked apps, the VPN, or disconnected">Managed <span class="n" id="countManaged">0</span></button>
+        </div>
+        <span id="portChip"></span>
+        <div class="toolbar-end">
+          <button type="button" id="resetColsBtn" class="btn btn-quiet">Reset columns</button>
+          <button type="button" id="exportBtn" class="btn"><svg><use href="#i-download"/></svg>Export CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="deviceTable">
+          <colgroup id="deviceColGroup">
+            <col data-col="status" /><col data-col="name" /><col data-col="ip" /><col data-col="mac" />
+            <col data-col="vendor" /><col data-col="port" /><col data-col="speed" /><col data-col="bandwidth" />
+            <col data-col="type" /><col data-col="last_seen" /><col data-col="actions" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th data-col="status" tabindex="0" aria-sort="none">Status<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="name" tabindex="0" aria-sort="none">Device<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="ip" tabindex="0" aria-sort="none">IP address<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="mac" tabindex="0" aria-sort="none">MAC address<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="vendor" tabindex="0" aria-sort="none">Vendor<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="port" tabindex="0" aria-sort="none">Interface<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="speed" tabindex="0" aria-sort="none" title="Current download and upload speed">Speed<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="bandwidth" tabindex="0" aria-sort="none" title="Data downloaded and uploaded today">Data today<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="type" tabindex="0" aria-sort="none">Addressing<span class="sort-icon" aria-hidden="true"></span></th>
+              <th data-col="last_seen" tabindex="0" aria-sort="none">Last seen<span class="sort-icon" aria-hidden="true"></span></th>
+              <th class="th-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="deviceBody"></tbody>
+        </table>
+      </div>
+      <div class="footnote">
+        <span id="trafficSource"></span>
+        <span>Data today per device is estimated from its measured speed while this app is running.</span>
+        <span>Last seen shows the DHCP lease's last activity, or time left on the lease.</span>
+      </div>
+    </section>
+    </div>
+
+    <!-- ==================== Alerts ==================== -->
+    <div class="tab-page" data-page="alerts" hidden>
+      <div class="grid-2">
+        <div class="stack">
+          <section class="card" aria-labelledby="alActiveTitle">
+            <div class="card-head"><h2 class="section-title" id="alActiveTitle">Active alerts<span class="count num" id="alertActiveCount"></span></h2></div>
+            <div id="alertActive"></div>
+          </section>
+          <section class="card" aria-labelledby="alHistTitle">
+            <div class="card-head">
+              <h2 class="section-title" id="alHistTitle">History</h2>
+              <button type="button" class="btn btn-quiet btn-sm" id="alertClearBtn">Clear history</button>
+            </div>
+            <div class="table-wrap"><table class="data-table"><thead><tr><th>Started</th><th>Alert</th><th>Status</th></tr></thead><tbody id="alertHistory"></tbody></table></div>
+          </section>
+        </div>
+        <div class="stack">
+          <section class="card" aria-labelledby="chTitle">
+            <div class="card-head">
+              <h2 class="section-title" id="chTitle">Notification channels</h2>
+              <button type="button" class="btn btn-sm" id="channelAddBtn">Add channel</button>
+            </div>
+            <p class="note">Alerts are checked and sent while this app is running. Keep the app open, or run it with <code>--serve</code> on an always-on PC, to get them around the clock.</p>
+            <div id="channelList"></div>
+          </section>
+          <section class="card" aria-labelledby="rulesTitle">
+            <div class="card-head"><h2 class="section-title" id="rulesTitle">Alert rules</h2></div>
+            <form id="rulesForm" novalidate>
+              <div id="rulesError" class="alert alert-error hidden" role="alert"></div>
+              <div class="form-grid">
+                <div class="field"><label for="ruleCpu">High CPU at (%)</label><input id="ruleCpu" type="number" class="input num" min="1" max="100" /></div>
+                <div class="field"><label for="ruleLoss">Ping loss at (%)</label><input id="ruleLoss" type="number" class="input num" min="1" max="100" /></div>
+                <div class="field"><label for="ruleHold">Hold time (s)</label><input id="ruleHold" type="number" class="input num" min="0" max="3600" /></div>
+              </div>
+              <div class="form-grid">
+                <div class="field"><label for="rulePing">Ping target</label><input id="rulePing" type="text" class="input" spellcheck="false" /></div>
+                <div class="field"><label>&nbsp;</label><label class="check" style="margin:8px 0 0"><input type="checkbox" id="rulePingOn" /><span>Ping it every 10 s</span></label></div>
+              </div>
+              <div class="field">
+                <label>Watch interfaces for link loss</label>
+                <div class="radio-row">
+                  <label><input type="radio" name="watchMode" value="auto" /> Automatic</label>
+                  <label><input type="radio" name="watchMode" value="custom" /> Choose</label>
+                </div>
+                <p class="note" style="margin:6px 0 0" id="watchHint">Automatic watches Ethernet, SFP, PPPoE, LTE and VPN interfaces once they have been up.</p>
+                <div class="check-list" id="watchList"></div>
+              </div>
+              <div class="dialog-actions"><button type="submit" class="btn btn-primary" id="rulesSave">Save rules</button></div>
+            </form>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== WAN ==================== -->
+    <div class="tab-page" data-page="wan" hidden>
+      <section class="card isp-card" aria-labelledby="ispTitle">
+        <div class="card-head">
+          <h2 class="section-title" id="ispTitle">Internet provider</h2>
+          <button type="button" class="btn btn-sm" id="ispAgain">Check again</button>
+        </div>
+        <div class="isp-grid">
+          <div>
+            <div class="isp-ip num pending" id="ispIp">Checking…</div>
+            <div class="isp-name" id="ispName"></div>
+            <div class="isp-meta" id="ispMeta"></div>
+            <div class="isp-flags" id="ispFlags"></div>
+          </div>
+          <dl class="kv" id="ispDet"></dl>
+        </div>
+        <p class="note isp-foot">The provider and location come from ip-api.com, reached over plain HTTP, so treat them as reported rather than proven. Asking means telling that service your router's public IP address, which it needs in order to answer. The app checks at most every six hours, or when the address changes.</p>
+      </section>
+      <section class="card vpn-card hidden" id="vpnCard" aria-labelledby="vpnTitle">
+        <div class="card-head"><h2 class="section-title" id="vpnTitle">VPN</h2><span id="vpnPill"></span></div>
+        <div id="vpnAllWarn" class="alert alert-warn hidden" role="status"><svg aria-hidden="true"><use href="#i-alert"/></svg><span>Every device is using the VPN, not only the ones you chose: the VPN server added its own routes. In WinBox, open the VPN client interface and set Route No Pull to yes.</span></div>
+        <p class="note" id="vpnUsers"></p>
+        <h3 class="vpn-sub">Bypass VPN</h3>
+        <p class="note">These sites always use your normal connection, even on devices with the VPN on. Add local sites that only work inside your provider. A site name is added as the address ranges it uses now.</p>
+        <div id="vpnDirect"></div>
+        <form id="vpnDirectForm" class="vpn-form"><input class="input" id="vpnDirectInput" type="text" autocomplete="off" spellcheck="false" placeholder="example.com or 203.0.113.0/24" aria-label="Site, IP address or range" /><button type="submit" class="btn" id="vpnDirectAdd">Add</button></form>
+      </section>
+      <div class="grid-2">
+        <section class="card" aria-labelledby="wanTitle">
+          <div class="card-head"><h2 class="section-title" id="wanTitle">Internet connection</h2><span id="wanPill"></span></div>
+          <dl class="kv" id="wanInfo"></dl>
+        </section>
+        <section class="card" aria-labelledby="pingTitle">
+          <div class="card-head"><h2 class="section-title" id="pingTitle">Latency</h2><button type="button" class="btn btn-quiet btn-sm" data-goto="alerts">Change target</button></div>
+          <div id="pingError" class="alert alert-warn hidden" role="status"></div>
+          <div class="stat-row">
+            <div><small>Now</small><b id="pingNow">—</b></div>
+            <div><small>Average (1 h)</small><b id="pingAvg">—</b></div>
+            <div><small>Packet loss (1 h)</small><b id="pingLoss">—</b></div>
+          </div>
+          <div class="ping-chart" id="pingChart"></div>
+          <div class="chart-axis"><span id="pingFrom"></span><span id="pingLegend"></span><span>Now</span></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ==================== Logs ==================== -->
+    <div class="tab-page" data-page="logs" hidden>
+      <div class="toolbar">
+        <div class="search">
+          <svg aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="logSearch" class="input" placeholder="Search the router log" aria-label="Search the router log" spellcheck="false" />
+        </div>
+        <select id="logTopic" class="select select-compact" aria-label="Topic"><option value="">All topics</option></select>
+        <label class="check" style="margin:0"><input type="checkbox" id="logLive" checked /><span>Follow live</span></label>
+        <span class="muted" id="logCount"></span>
+      </div>
+      <div class="table-wrap tall"><table class="data-table"><thead><tr><th>Time</th><th>Topics</th><th>Message</th></tr></thead><tbody id="logBody"></tbody></table></div>
+    </div>
+
+    <!-- ==================== Firewall ==================== -->
+    <div class="tab-page" data-page="firewall" hidden>
+      <div class="toolbar">
+        <div class="segmented" role="group" aria-label="Firewall table">
+          <button type="button" data-fw="filter" aria-pressed="true">Filter <span class="n" id="fwCountFilter"></span></button>
+          <button type="button" data-fw="nat" aria-pressed="false">NAT <span class="n" id="fwCountNat"></span></button>
+          <button type="button" data-fw="lists" aria-pressed="false">Address lists <span class="n" id="fwCountLists"></span></button>
+        </div>
+        <div class="search">
+          <svg aria-hidden="true"><use href="#i-search"/></svg>
+          <input type="search" id="fwSearch" class="input" placeholder="Search rules" aria-label="Search rules" spellcheck="false" />
+        </div>
+        <div class="toolbar-end">
+          <span class="muted">Read-only. Change rules in WinBox or WebFig.</span>
+          <button type="button" id="fwRefresh" class="btn btn-icon" aria-label="Reload firewall" title="Reload"><svg><use href="#i-refresh"/></svg></button>
+        </div>
+      </div>
+      <div class="table-wrap tall"><table class="data-table"><thead id="fwHead"></thead><tbody id="fwBody"></tbody></table></div>
+    </div>
+
+    <!-- ==================== Tools ==================== -->
+    <div class="tab-page" data-page="tools" hidden>
+      <section class="card">
+        <form id="toolForm" class="tool-form" novalidate>
+          <div class="segmented" role="group" aria-label="Tool">
+            <button type="button" data-tool="ping" aria-pressed="true">Ping</button>
+            <button type="button" data-tool="traceroute" aria-pressed="false">Traceroute</button>
+          </div>
+          <div class="field grow"><label for="toolAddr">Address</label><input id="toolAddr" class="input" value="1.1.1.1" spellcheck="false" /></div>
+          <div class="field" id="toolCountField"><label for="toolCount">Count</label><input id="toolCount" type="number" class="input num" value="4" min="1" max="20" /></div>
+          <button type="submit" class="btn btn-primary" id="toolRun">Run</button>
+        </form>
+        <p class="note" style="margin:0">Runs on the router, so it shows the router's own view of the network. Results appear when the run finishes. The router user needs the "test" policy.</p>
+        <div id="toolError" class="alert alert-error hidden" role="alert" style="margin-top:14px"></div>
+        <div class="tool-summary" id="toolSummary"></div>
+        <div class="table-wrap"><table class="data-table"><thead id="toolHead"></thead><tbody id="toolBody"></tbody></table></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- ==================== Notification channel ==================== -->
+<dialog id="channelDialog" class="dialog dialog-wide" aria-labelledby="channelTitle">
+  <form class="dialog-body" id="channelForm" novalidate>
+    <div class="dialog-head">
+      <h2 id="channelTitle">Add notification channel</h2>
+      <button type="button" class="btn btn-quiet btn-icon" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div id="channelError" class="alert alert-error hidden" role="alert"></div>
+    <div id="channelOk" class="alert alert-warn hidden" role="status" style="background:var(--ok-soft);color:var(--ok);border-color:transparent"></div>
+    <div class="field"><label for="chName">Name</label><input id="chName" class="input" maxlength="60" placeholder="My phone" /></div>
+    <div class="field">
+      <label for="chUrl">Channel URL</label>
+      <input id="chUrl" class="input" spellcheck="false" autocomplete="off" placeholder="ntfys://ntfy.sh/my-router-alerts" />
+      <details class="help"><summary>Supported URL formats</summary><ul class="help-list" id="chFormats"></ul></details>
+    </div>
+    <div class="field">
+      <label>Send these alerts</label>
+      <div class="check-list" id="chTypes"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="chEnabled" checked /><span>Channel is on</span></label>
+    <div class="dialog-actions">
+      <button type="button" id="chDelete" class="btn btn-danger hidden">Delete</button>
+      <span style="flex:1"></span>
+      <button type="button" id="chTest" class="btn">Send test</button>
+      <button type="submit" id="chSave" class="btn btn-primary">Save channel</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ==================== Unlock device controls ==================== -->
+<dialog id="unlockDialog" class="dialog" aria-labelledby="unlockTitle">
+  <form class="dialog-body" id="unlockForm" novalidate>
+    <h2 id="unlockTitle">Unlock device controls</h2>
+    <p class="lede">Speed limits and disconnecting devices change the router's settings, so they need a router user that can write. This password is kept in memory only, and controls lock again after 30 minutes without changes.</p>
+    <div id="unlockError" class="alert alert-error hidden" role="alert"></div>
+    <div class="field">
+      <label for="wUser">Router username</label>
+      <input type="text" id="wUser" class="input" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="field">
+      <label for="wPass">Password</label>
+      <input type="password" id="wPass" class="input" autocomplete="off" />
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn btn-primary" id="unlockSubmit">Unlock</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ==================== Manage one device ==================== -->
+<dialog id="manageDialog" class="dialog dialog-wide" aria-labelledby="mTitle">
+  <div class="dialog-body">
+    <div class="dialog-head">
+      <div>
+        <h2 id="mTitle">Device</h2>
+        <div class="dialog-sub num" id="mSub"></div>
+      </div>
+      <button type="button" class="btn btn-quiet btn-icon" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div id="manageError" class="alert alert-error hidden" role="alert"></div>
+
+    <section class="m-block">
+      <div class="m-row">
+        <div>
+          <h3>Internet access</h3>
+          <p id="mAccessText"></p>
+        </div>
+        <button type="button" id="mBlockBtn" class="btn"></button>
+      </div>
+    </section>
+
+    <section class="m-block" id="mVpnBlock">
+      <div class="m-row">
+        <div>
+          <h3>VPN</h3>
+          <p id="mVpnText"></p>
+        </div>
+        <button type="button" id="mVpnBtn" class="btn"></button>
+      </div>
+      <p class="m-hint" id="mVpnHint"></p>
+    </section>
+
+    <section class="m-block">
+      <h3>Speed limit</h3>
+      <p id="mLimitText"></p>
+      <div class="limit-grid">
+        <div class="field">
+          <label for="mDown">Download limit (Mbps)</label>
+          <input type="number" id="mDown" class="input num" min="0" step="0.5" placeholder="No limit" />
+        </div>
+        <div class="field">
+          <label for="mUp">Upload limit (Mbps)</label>
+          <input type="number" id="mUp" class="input num" min="0" step="0.5" placeholder="No limit" />
+        </div>
+      </div>
+      <div class="presets" role="group" aria-label="Quick limits">
+        <span>Quick limits:</span>
+        <button type="button" data-preset="1,0.5">1 Mbps</button>
+        <button type="button" data-preset="5,2">5 Mbps</button>
+        <button type="button" data-preset="10,5">10 Mbps</button>
+        <button type="button" data-preset="25,10">25 Mbps</button>
+        <button type="button" data-preset="50,20">50 Mbps</button>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="mRemoveLimit" class="btn btn-quiet">Remove limit</button>
+        <button type="button" id="mApplyLimit" class="btn btn-primary"><svg><use href="#i-gauge"/></svg>Apply limit</button>
+      </div>
+    </section>
+
+    <section class="m-block">
+      <h3>Blocked apps</h3>
+      <p id="mAppsText"></p>
+      <div class="app-grid" id="mApps" role="group" aria-label="Apps to block on this device"></div>
+      <p class="m-hint" id="mAppsNote"></p>
+      <div class="dialog-actions">
+        <button type="button" id="mAppsClear" class="btn btn-quiet">Allow all apps</button>
+        <button type="button" id="mAppsSave" class="btn btn-primary">Save app blocks</button>
+      </div>
+    </section>
+
+    <p class="m-note"><svg aria-hidden="true"><use href="#i-alert"/></svg><span>Changes apply right away: the device's open connections restart so the new setting takes effect. The router keeps them until you change them here or remove the "mtmon" entries in WinBox.</span></p>
+  </div>
+</dialog>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+
+/* ---------------- State ---------------- */
+const $ = (id) => document.getElementById(id);
+const HISTORY_LEN = 45;
+const COL_STORAGE_KEY = "mtmon-col-widths-v6";
+const SORT_STORAGE_KEY = "mtmon-sort-v6";
+const DEFAULT_COL_WIDTHS = {
+  status: 104, name: 220, ip: 140, mac: 158, vendor: 160,
+  port: 150, speed: 190, bandwidth: 190, type: 118, last_seen: 120, actions: 182,
+};
+
+const state = {
+  devices: [], interfaces: [], router: {},
+  filter: "ALL", port: "", query: "",
+  sortCol: "ip", sortAsc: true,
+  history: {}, visibleRows: [],
+  lastOk: 0, lastError: "", inFlight: false,
+  dashTimer: null, discoverTimer: null, tickTimer: null,
+  selectedMac: "", justResized: false,
+  usage: null, topMode: "speed", appMode: false,
+  control: { unlocked: false }, manageKey: "", pendingManage: "", pendingVpn: "", vpnBusy: new Set(),
+};
+try { state.topMode = localStorage.getItem("mtmon-top-mode") === "today" ? "today" : "speed"; } catch (e) {}
+
+try {
+  const s = JSON.parse(localStorage.getItem(SORT_STORAGE_KEY) || "null");
+  if (s && s.col) { state.sortCol = s.col; state.sortAsc = !!s.asc; }
+} catch (e) {}
+
+/* ---------------- Formatting ---------------- */
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function formatBps(bps) {
+  const n = Number(bps) || 0;
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + " Gbps";
+  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e8 ? 0 : 1) + " Mbps";
+  if (n >= 1e3) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1) + " kbps";
+  return n + " bps";
+}
+function formatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0, v = n;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+  return (i === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)) + " " + units[i];
+}
+function formatUptime(s) {
+  // RouterOS gives e.g. "3w2d04:05:06" or "2d3h4m5s"; show the two largest units.
+  if (!s) return "—";
+  const m = /^(?:(\d+)w)?(?:(\d+)d)?(?:(\d+):(\d+):(\d+))?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(s);
+  if (!m) return s;
+  const w = +m[1] || 0, d = +m[2] || 0, h = +(m[3] || m[6] || 0), min = +(m[4] || m[7] || 0);
+  const days = w * 7 + d;
+  if (days) return `${days}d ${h}h`;
+  if (h) return `${h}h ${min}m`;
+  return `${min}m`;
+}
+function ipToNum(ip) {
+  const parts = (ip || "").split(".");
+  if (parts.length !== 4) return Number.MAX_SAFE_INTEGER;
+  return parts.reduce((acc, o) => acc * 256 + (parseInt(o, 10) || 0), 0);
+}
+function durationToSec(str) {
+  if (!str || str === "—") return Number.MAX_SAFE_INTEGER;
+  let total = 0, m;
+  const re = /(\d+)([wdhms])/g;
+  const mult = { w: 604800, d: 86400, h: 3600, m: 60, s: 1 };
+  while ((m = re.exec(str)) !== null) total += parseInt(m[1], 10) * mult[m[2]];
+  return total;
+}
+function relTime(ts) {
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 5) return "just now";
+  if (s < 60) return `${s} s ago`;
+  return `${Math.floor(s / 60)} min ago`;
+}
+
+/* ---------------- Theme ---------------- */
+function applyThemeIcon() {
+  const dark = document.documentElement.dataset.theme === "dark";
+  document.querySelectorAll(".theme-toggle use").forEach(u => u.setAttribute("href", dark ? "#i-sun" : "#i-moon"));
+  document.querySelectorAll(".theme-toggle").forEach(b => b.setAttribute("aria-label", dark ? "Use light theme" : "Use dark theme"));
+}
+document.querySelectorAll(".theme-toggle").forEach(btn => btn.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("mtmon-theme", next); } catch (e) {}
+  applyThemeIcon();
+}));
+applyThemeIcon();
+
+/* ---------------- API helper ---------------- */
+// Inside the Android app there is no HTTP server: requests go to the native
+// backend through the MTBridge interface and come back via window.__mtResolve.
+const NATIVE = window.MTBridge || null;
+const nativePending = {};
+let nativeSeq = 0;
+window.__mtResolve = (id, status, text) => {
+  const done = nativePending[id];
+  if (done) { delete nativePending[id]; done({ status, text }); }
+};
+function nativeRequest(path, options) {
+  return new Promise(resolve => {
+    const id = ++nativeSeq;
+    nativePending[id] = resolve;
+    NATIVE.request(id, options.method || "GET", path, options.body || "");
+  });
+}
+
+async function api(path, options = {}) {
+  let status, data = {};
+  if (NATIVE) {
+    const r = await nativeRequest(path, options);
+    status = r.status;
+    try { data = JSON.parse(r.text); } catch (e) {}
+  } else {
+    const res = await fetch(path, { credentials: "same-origin", ...options });
+    status = res.status;
+    try { data = await res.json(); } catch (e) {}
+  }
+  if (status < 200 || status >= 300) {
+    const err = new Error(data.error || `Request failed (HTTP ${status}).`);
+    err.status = status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------------- Column resizing ---------------- */
+function applySavedColumnWidths() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(COL_STORAGE_KEY) || "{}"); } catch (e) {}
+  document.querySelectorAll("#deviceColGroup col").forEach(col => {
+    const width = saved[col.dataset.col] || DEFAULT_COL_WIDTHS[col.dataset.col] || 140;
+    col.style.width = (col.dataset.col === "actions" ? Math.max(width, DEFAULT_COL_WIDTHS.actions) : width) + "px";
+  });
+}
+function saveColumnWidths() {
+  const widths = {};
+  document.querySelectorAll("#deviceColGroup col").forEach(col => {
+    const w = parseInt(col.style.width, 10);
+    if (w >= 50) widths[col.dataset.col] = w;
+  });
+  try { localStorage.setItem(COL_STORAGE_KEY, JSON.stringify(widths)); } catch (e) {}
+}
+function initResizableColumns() {
+  applySavedColumnWidths();
+  const cols = document.querySelectorAll("#deviceColGroup col");
+  document.querySelectorAll("#deviceTable thead th").forEach((th, idx) => {
+    const col = cols[idx];
+    if (!col) return;
+    const handle = document.createElement("span");
+    handle.className = "col-resizer";
+    handle.title = "Drag to resize. Double-click to reset.";
+    handle.setAttribute("aria-hidden", "true");
+    th.appendChild(handle);
+
+    let startX = 0, startW = 0;
+    const clientX = (e) => (e.touches ? e.touches[0].clientX : e.clientX);
+    const move = (e) => { col.style.width = Math.max(60, startW + clientX(e) - startX) + "px"; };
+    const up = () => {
+      handle.classList.remove("resizing");
+      document.body.classList.remove("col-resizing");
+      ["mousemove", "touchmove"].forEach(t => document.removeEventListener(t, move));
+      ["mouseup", "touchend"].forEach(t => document.removeEventListener(t, up));
+      saveColumnWidths();
+      setTimeout(() => { state.justResized = false; }, 50);
+    };
+    const start = (e) => {
+      e.stopPropagation(); e.preventDefault();
+      state.justResized = true;
+      startX = clientX(e);
+      startW = th.getBoundingClientRect().width;
+      handle.classList.add("resizing");
+      document.body.classList.add("col-resizing");
+      document.addEventListener("mousemove", move);
+      document.addEventListener("touchmove", move, { passive: false });
+      document.addEventListener("mouseup", up);
+      document.addEventListener("touchend", up);
+    };
+    handle.addEventListener("mousedown", start);
+    handle.addEventListener("touchstart", start, { passive: false });
+    handle.addEventListener("click", e => e.stopPropagation());
+    handle.addEventListener("dblclick", e => {
+      e.stopPropagation();
+      col.style.width = (DEFAULT_COL_WIDTHS[col.dataset.col] || 140) + "px";
+      saveColumnWidths();
+    });
+  });
+  $("resetColsBtn").addEventListener("click", () => {
+    try { localStorage.removeItem(COL_STORAGE_KEY); } catch (e) {}
+    applySavedColumnWidths();
+  });
+}
+
+/* ---------------- Interfaces ---------------- */
+function recordHistory() {
+  const seen = new Set();
+  state.interfaces.forEach(i => {
+    seen.add(i.name);
+    const h = state.history[i.name] || (state.history[i.name] = { rx: [], tx: [] });
+    h.rx.push(i.rx_bps || 0); h.tx.push(i.tx_bps || 0);
+    if (h.rx.length > HISTORY_LEN) { h.rx.shift(); h.tx.shift(); }
+  });
+  Object.keys(state.history).forEach(k => { if (!seen.has(k)) delete state.history[k]; });
+}
+
+function sparkline(h) {
+  const W = 240, H = 42, n = HISTORY_LEN;
+  const svgOpen = `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">`;
+  if (!h || h.rx.length < 2) return svgOpen + "</svg>";
+  const max = Math.max(1000, ...h.rx, ...h.tx) * 1.1;
+  // Short histories stretch across the card; once full, the trace scrolls left.
+  const span = Math.max(1, Math.min(n, h.rx.length) - 1);
+  const pts = arr => arr.map((v, i) => [W * i / span, H - 1 - (v / max) * (H - 4)]);
+  const path = p => p.map((q, i) => (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join("");
+  const rx = pts(h.rx), tx = pts(h.tx);
+  const area = path(rx) + `L${rx[rx.length - 1][0].toFixed(1)} ${H}L${rx[0][0].toFixed(1)} ${H}Z`;
+  return `${svgOpen}<path class="a-rx" d="${area}"/><path class="l-rx" d="${path(rx)}"/><path class="l-tx" d="${path(tx)}"/></svg>`;
+}
+
+function renderInterfaces() {
+  const grid = $("ifaceGrid");
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.iface : null;
+  $("portCount").textContent = state.interfaces.length ? String(state.interfaces.filter(i => i.running).length) + " up of " + state.interfaces.length : "";
+
+  if (!state.interfaces.length) {
+    grid.innerHTML = state.lastOk ? '<div class="empty">The router reported no monitored interfaces.</div>' : "";
+    return;
+  }
+  grid.innerHTML = state.interfaces.map(i => `
+    <button type="button" class="port ${i.running ? "" : "down"}" data-iface="${escapeHtml(i.name)}"
+            aria-pressed="${state.port === i.name}" title="${i.running ? "Link up" : "Link down"}">
+      <div class="port-top">
+        <span class="dot ${i.running ? "dot-up" : ""}" aria-hidden="true"></span>
+        <span class="port-name">${escapeHtml(i.name)}</span>
+        <span class="port-type">${escapeHtml(i.type)}</span>
+      </div>
+      <div class="port-comment">${escapeHtml(i.comment)}</div>
+      <div class="port-rates num">
+        <span class="rate rate-rx"><small>Download</small><b>${formatBps(i.rx_bps)}</b></span>
+        <span class="rate rate-tx"><small>Upload</small><b>${formatBps(i.tx_bps)}</b></span>
+      </div>
+      ${sparkline(state.history[i.name])}
+    </button>`).join("");
+
+  grid.querySelectorAll(".port").forEach(card => {
+    card.addEventListener("click", () => setPortFilter(state.port === card.dataset.iface ? "" : card.dataset.iface));
+    if (focused && card.dataset.iface === focused) card.focus({ preventScroll: true });
+  });
+}
+
+function setPortFilter(name) {
+  state.port = name;
+  renderInterfaces();
+  renderPortChip();
+  renderTable();
+}
+function renderPortChip() {
+  const el = $("portChip");
+  if (!state.port) { el.innerHTML = ""; return; }
+  el.innerHTML = `<span class="chip">Interface: ${escapeHtml(state.port)}<button type="button" id="clearPort" aria-label="Clear interface filter"><svg><use href="#i-x"/></svg></button></span>`;
+  $("clearPort").addEventListener("click", () => setPortFilter(""));
+}
+
+/* ---------------- Devices table ---------------- */
+function compareDevices(a, b) {
+  let res;
+  switch (state.sortCol) {
+    case "ip": res = ipToNum(a.primary_ip) - ipToNum(b.primary_ip); break;
+    case "speed": res = (a.rx_bps + a.tx_bps) - (b.rx_bps + b.tx_bps); break;
+    case "bandwidth": res = (a.today_rx + a.today_tx) - (b.today_rx + b.today_tx); break;
+    case "last_seen": res = durationToSec(a.last_seen) - durationToSec(b.last_seen); break;
+    case "status": {
+      const rank = { Online: 0, Stale: 1, Idle: 2, Blocked: 3 };
+      res = (rank[a.status] ?? 3) - (rank[b.status] ?? 3);
+      break;
+    }
+    default:
+      res = String(a[state.sortCol] || "").localeCompare(String(b[state.sortCol] || ""), undefined, { numeric: true, sensitivity: "base" });
+  }
+  if (res === 0 && state.sortCol !== "ip") res = ipToNum(a.primary_ip) - ipToNum(b.primary_ip);
+  return state.sortAsc ? res : -res;
+}
+
+function matchesFilters(d) {
+  if (state.filter === "ONLINE" && d.status !== "Online") return false;
+  if (state.filter === "STATIC" && !d.type.includes("Static")) return false;
+  if (state.filter === "DHCP" && d.type !== "DHCP") return false;
+  if (state.filter === "MANAGED" && !(d.blocked || d.limit || d.vpn || (d.apps && d.apps.length))) return false;
+  if (state.port && d.raw_port !== state.port) return false;
+  if (!state.query) return true;
+  const q = state.query;
+  return [d.name, d.ip, d.mac, d.vendor, d.port, d.type].some(v => String(v || "").toLowerCase().includes(q));
+}
+
+function vendorCell(v) {
+  if (!v || v === "—") return '<span class="idle-val">—</span>';
+  const cls = v.startsWith("Private") ? "vendor-private" : v.startsWith("Unknown") ? "vendor-unknown" : "";
+  return `<span class="${cls}" title="${escapeHtml(v)}">${escapeHtml(v)}</span>`;
+}
+
+function trafficCell(rx, tx, fmt, max, emptyText) {
+  if (!rx && !tx) return `<span class="idle-val num">${emptyText}</span>`;
+  const total = rx + tx;
+  const scale = max > 0 ? Math.max(2, Math.round((total / max) * 100)) : 0;
+  const rxW = total ? (rx / total) * scale : 0;
+  const txW = total ? (tx / total) * scale : 0;
+  return `<div class="traffic num" title="Download ${fmt(rx)}, upload ${fmt(tx)}">
+      <span class="rx">↓ ${fmt(rx)}</span><span class="tx">↑ ${fmt(tx)}</span>
+      <span class="bar"><i class="b-rx" style="width:${rxW.toFixed(1)}%"></i><i class="b-tx" style="width:${txW.toFixed(1)}%"></i></span>
+    </div>`;
+}
+
+function updateSortHeaders() {
+  document.querySelectorAll("#deviceTable th[data-col]").forEach(th => {
+    const active = th.dataset.col === state.sortCol;
+    th.setAttribute("aria-sort", active ? (state.sortAsc ? "ascending" : "descending") : "none");
+    th.querySelector(".sort-icon").textContent = active ? (state.sortAsc ? "↑" : "↓") : "";
+  });
+}
+
+function renderSkeleton() {
+  $("deviceBody").innerHTML = Array.from({ length: 6 }, () =>
+    `<tr>${Array.from({ length: 11 }, () => '<td><span class="skeleton"></span></td>').join("")}</tr>`).join("");
+}
+
+function renderTable() {
+  const devs = state.devices;
+  const online = devs.filter(d => d.status === "Online").length;
+  $("countAll").textContent = devs.length;
+  $("countOnline").textContent = online;
+  $("countStatic").textContent = devs.filter(d => d.type.includes("Static")).length;
+  $("countDhcp").textContent = devs.filter(d => d.type === "DHCP").length;
+  $("countManaged").textContent = devs.filter(d => d.blocked || d.limit || d.vpn || (d.apps && d.apps.length)).length;
+
+  const rows = devs.filter(matchesFilters).sort(compareDevices);
+  state.visibleRows = rows;
+  $("deviceCount").textContent = rows.length === devs.length ? String(devs.length) : `${rows.length} of ${devs.length}`;
+  updateSortHeaders();
+
+  const body = $("deviceBody");
+  if (!rows.length) {
+    const filtered = devs.length > 0;
+    body.innerHTML = `<tr class="table-empty"><td colspan="11">
+      <strong>${filtered ? "No devices match these filters" : "No devices reported yet"}</strong>
+      ${filtered ? "Clear the search or choose another filter to see more devices." : "Devices appear once the router has DHCP leases or ARP entries."}
+    </td></tr>`;
+    return;
+  }
+
+  const maxSpeed = Math.max(0, ...rows.map(d => d.rx_bps + d.tx_bps));
+  const maxBytes = Math.max(0, ...rows.map(d => d.today_rx + d.today_tx));
+
+  body.innerHTML = rows.map(d => `
+    <tr>
+      <td><span class="status status-${escapeHtml(d.status)}"><span class="dot" aria-hidden="true"></span>${escapeHtml(d.status)}</span></td>
+      <td class="cell-name" title="${escapeHtml(d.name || "Unnamed device")}">${d.name ? escapeHtml(d.name) : '<span class="unnamed">Unnamed device</span>'}</td>
+      <td class="num" title="${escapeHtml(d.ip)}">${escapeHtml(d.ip)}</td>
+      <td class="mono" title="${escapeHtml(d.mac)}">${escapeHtml(d.mac)}</td>
+      <td>${vendorCell(d.vendor)}</td>
+      <td title="${escapeHtml(d.port)}">${d.port !== "—" ? `<span class="port-tag">${escapeHtml(d.port)}</span>` : '<span class="idle-val">—</span>'}</td>
+      <td>${trafficCell(d.rx_bps, d.tx_bps, formatBps, maxSpeed, d.blocked ? "Blocked" : "Idle")}${d.limit ? `<div class="limit-tag" title="Speed limit set by this app"><svg aria-hidden="true"><use href="#i-gauge"/></svg>Limit ${d.limit.down ? formatBps(d.limit.down) : "∞"} / ${d.limit.up ? formatBps(d.limit.up) : "∞"}</div>` : ""}${d.apps && d.apps.length ? `<div class="apps-tag" title="Blocked apps">Blocks ${escapeHtml(d.apps.map(appName).join(", "))}</div>` : ""}${d.vpn ? `<div class="vpn-tag" title="Internet traffic goes through the VPN">VPN${vpnInfo().label ? " · " + escapeHtml(vpnInfo().label) : ""}</div>` : ""}</td>
+      <td>${trafficCell(d.today_rx, d.today_tx, formatBytes, maxBytes, "—")}</td>
+      <td>${escapeHtml(d.type)}</td>
+      <td class="num" title="${escapeHtml(d.last_seen)}">${escapeHtml(d.last_seen)}</td>
+      <td class="cell-actions">${d.primary_ip ? `<span class="row-actions">${vpnButton(d)}<button type="button" class="btn btn-sm" data-manage="${escapeHtml(d.key)}" aria-label="Manage ${escapeHtml(d.name || d.ip)}"><svg aria-hidden="true"><use href="#i-sliders"/></svg>Manage</button></span>` : ""}</td>
+    </tr>`).join("");
+}
+
+function exportCsv() {
+  const cols = [
+    ["Status", d => d.status], ["Device", d => d.name], ["IP address", d => d.ip], ["MAC address", d => d.mac],
+    ["Vendor", d => d.vendor], ["Interface", d => d.port], ["Download bps", d => d.rx_bps], ["Upload bps", d => d.tx_bps],
+    ["Downloaded today (bytes)", d => d.today_rx], ["Uploaded today (bytes)", d => d.today_tx], ["Addressing", d => d.type], ["Last seen", d => d.last_seen],
+  ];
+  const cell = v => {
+    let s = String(v ?? "");
+    if (/^[=+\-@]/.test(s)) s = "'" + s; // keep spreadsheets from evaluating formulas
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const lines = [cols.map(c => c[0]).join(",")].concat(state.visibleRows.map(d => cols.map(c => cell(c[1](d))).join(",")));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  const ident = (state.router.identity || "router").replace(/[^\w.-]+/g, "_");
+  if (NATIVE && NATIVE.saveFile) { NATIVE.saveFile(`devices-${ident}-${stamp}.csv`, "text/csv", String.fromCharCode(0xFEFF) + lines.join("\r\n")); return; }
+  a.href = URL.createObjectURL(blob);
+  a.download = `devices-${ident}-${stamp}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------------- Internet usage counter ---------------- */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function shortDate(isoDay) {
+  const [y, m, d] = isoDay.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
+}
+
+function renderUsage() {
+  renderVpnCard();
+  const u = state.usage;
+  if (!u) return;
+  $("uTodayRx").textContent = formatBytes(u.today[0]);
+  $("uTodayTx").textContent = formatBytes(u.today[1]);
+  $("uMonthRx").textContent = formatBytes(u.month[0]);
+  $("uMonthTx").textContent = formatBytes(u.month[1]);
+  $("uTotalRx").textContent = formatBytes(u.total[0]);
+  $("uTotalTx").textContent = formatBytes(u.total[1]);
+  const now = new Date();
+  $("uMonthLabel").textContent = `${MONTHS[now.getMonth()]} ${now.getFullYear()}`;
+  const since = new Date(u.since * 1000);
+  $("uTotalLabel").textContent = `${u.source === "router" ? "From" : "Since"} ${since.getDate()} ${MONTHS[since.getMonth()]} ${since.getFullYear()}`;
+
+  const sel = $("wanSelect");
+  const opts = (u.candidates || []).map(n => `<option value="${escapeHtml(n)}"${n === u.iface ? " selected" : ""}>${escapeHtml(n)}</option>`).join("");
+  if (sel.dataset.sig !== opts && document.activeElement !== sel) { sel.innerHTML = opts; sel.dataset.sig = opts; }
+
+  renderUsageNote(u);
+
+  // 14-day chart: download bar with upload bar beside it, today on the right.
+  const days = u.daily || [];
+  const W = 700, H = 96, gap = 10, n = days.length || 1;
+  const slot = W / n, bw = Math.max(3, (slot - gap) / 2);
+  const max = Math.max(1, ...days.map(d => Math.max(d.rx, d.tx)));
+  const bars = days.map((d, i) => {
+    const x = i * slot + gap / 2;
+    const hr = d.rx ? Math.max(2, (d.rx / max) * (H - 4)) : 0;
+    const ht = d.tx ? Math.max(2, (d.tx / max) * (H - 4)) : 0;
+    const tip = `${shortDate(d.day)}: ${d.est ? "about " : ""}${formatBytes(d.rx)} down, ${formatBytes(d.tx)} up${d.est ? " (estimated)" : ""}`;
+    return `<g${d.est ? ' class="est"' : ""}><title>${escapeHtml(tip)}</title>
+      <rect class="bar-bg" x="${(i * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}"/>
+      <rect class="bar-rx" x="${x.toFixed(1)}" y="${(H - hr).toFixed(1)}" width="${bw.toFixed(1)}" height="${hr.toFixed(1)}" rx="2"/>
+      <rect class="bar-tx" x="${(x + bw).toFixed(1)}" y="${(H - ht).toFixed(1)}" width="${bw.toFixed(1)}" height="${ht.toFixed(1)}" rx="2"/></g>`;
+  }).join("");
+  $("usageChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">
+      ${bars}<line class="baseline" x1="0" x2="${W}" y1="${H}" y2="${H}"/></svg>
+    <div class="chart-axis"><span>${days.length ? shortDate(days[0].day) : ""}</span><span>Last 14 days, max ${formatBytes(max)} per day</span><span>Today</span></div>`;
+}
+
+function renderUsageNote(u) {
+  const onRouter = u.source === "router";
+  const est = (u.daily || []).some(d => d.est && (d.rx || d.tx));
+  let text = onRouter ? "Recorded by the router every hour, also while this app is closed."
+    : u.recorder ? `The router records ${u.recorder}; this interface is counted by this app only.`
+    : "Counted by this app. Days when it was closed may be estimates.";
+  if (est) text += " Paler bars are estimates.";
+  $("usageNote").textContent = text;
+  const btn = $("usageRecBtn");
+  btn.classList.toggle("hidden", !onRouter && !!u.recorder);
+  btn.textContent = onRouter ? "Stop recording" : "Record on router";
+  btn.classList.toggle("btn-quiet", onRouter);
+  btn.title = onRouter ? "Remove the recorder and its history from the router" : "Adds a small hourly script to the router, so every day is counted even while this app is closed";
+  btn.dataset.on = onRouter ? "" : "1";
+}
+$("usageRecBtn").addEventListener("click", async () => {
+  const on = !!$("usageRecBtn").dataset.on;
+  if (!state.control.unlocked) { openUnlock(""); return; }
+  if (!on && !confirm("Stop recording and remove the daily history from the router? This can't be undone.")) return;
+  $("usageRecBtn").disabled = true;
+  try {
+    const r = await api("/api/usage/router", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+    applyControlState(r.control);
+    toast(r.message);
+    await loadDevices();
+  } catch (err) {
+    if (err.data && err.data.locked) { applyControlState({ unlocked: false }); openUnlock(""); }
+    else toast(err.message);
+  } finally { $("usageRecBtn").disabled = false; }
+});
+
+$("wanSelect").addEventListener("change", async (e) => {
+  try {
+    await api("/api/usage/wan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ iface: e.target.value }) });
+  } catch (err) {}
+  loadDevices();
+});
+
+$("usageResetBtn").addEventListener("click", async () => {
+  if (!confirm("Reset the internet usage counter and per-device totals for this router? This can't be undone.")) return;
+  try { await api("/api/usage/reset", { method: "POST" }); } catch (err) {
+    if (err.data && err.data.locked) { applyControlState({ unlocked: false }); openUnlock(""); toast("Unlock device controls first: the history is on the router."); return; }
+    toast(err.message);
+  }
+  loadDevices();
+});
+
+/* ---------------- Top 5 devices ---------------- */
+function flags(d) {
+  const f = [];
+  if (d.blocked) f.push('<span class="flag flag-block">Disconnected</span>');
+  if (d.limit) f.push('<span class="flag flag-limit">Limited</span>');
+  if (d.vpn) f.push('<span class="flag flag-vpn">VPN</span>');
+  if (d.apps && d.apps.length) f.push(`<span class="flag flag-apps">${d.apps.length} app${d.apps.length > 1 ? "s" : ""} blocked</span>`);
+  return f.length ? `<span class="top-flags">${f.join("")}</span>` : "";
+}
+function renderTop() {
+  const bySpeed = state.topMode === "speed";
+  const val = d => bySpeed ? d.rx_bps + d.tx_bps : d.today_rx + d.today_tx;
+  const fmt = bySpeed ? formatBps : formatBytes;
+  const top = state.devices.filter(d => val(d) > 0).sort((a, b) => val(b) - val(a)).slice(0, 5);
+  document.querySelectorAll("[data-top]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.top === state.topMode)));
+
+  const list = $("topList");
+  if (!top.length) {
+    list.innerHTML = `<li class="empty">${bySpeed ? "No device is using the network right now." : "No device data counted yet today."}</li>`;
+    return;
+  }
+  const max = val(top[0]);
+  list.innerHTML = top.map((d, i) => {
+    const rx = bySpeed ? d.rx_bps : d.today_rx;
+    const tx = bySpeed ? d.tx_bps : d.today_tx;
+    const total = rx + tx;
+    const scale = (total / max) * 100;
+    return `<li class="top-row"><button type="button" class="top-item" data-ip="${escapeHtml(d.primary_ip)}" title="Show this device in the table">
+      <span class="top-rank">${i + 1}</span>
+      <span class="top-main">
+        <span class="top-line">
+          <span class="top-name">${d.name ? escapeHtml(d.name) : '<span class="unnamed">Unnamed device</span>'}${flags(d)}</span>
+          <span class="top-total">${fmt(total)}</span>
+        </span>
+        <span class="top-bar"><i class="b-rx" style="width:${(total ? rx / total * scale : 0).toFixed(1)}%"></i><i class="b-tx" style="width:${(total ? tx / total * scale : 0).toFixed(1)}%"></i></span>
+        <span class="top-sub">
+          <span class="ident"><span>${escapeHtml(d.ip)}</span><span>${escapeHtml(d.vendor)}</span></span>
+          <span class="vals"><span class="rx">↓ ${fmt(rx)}</span><span class="tx">↑ ${fmt(tx)}</span></span>
+        </span>
+      </span>
+    </button><span class="row-actions">${vpnButton(d)}<button type="button" class="btn btn-sm manage" data-manage="${escapeHtml(d.key)}" aria-label="Manage ${escapeHtml(d.name || d.ip)}"><svg aria-hidden="true"><use href="#i-sliders"/></svg>Manage</button></span></li>`;
+  }).join("");
+  list.querySelectorAll(".top-item").forEach(btn => btn.addEventListener("click", () => {
+    const search = $("searchInput");
+    search.value = btn.dataset.ip;
+    state.query = btn.dataset.ip.toLowerCase();
+    renderTable();
+    document.querySelector(".table-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  }));
+}
+
+document.querySelectorAll("[data-top]").forEach(btn => btn.addEventListener("click", () => {
+  state.topMode = btn.dataset.top;
+  try { localStorage.setItem("mtmon-top-mode", state.topMode); } catch (e) {}
+  renderTop();
+}));
+
+/* ---------------- Router header ---------------- */
+function setMeter(id, pct, warnAt, badAt) {
+  const m = $(id);
+  const p = Math.max(0, Math.min(100, pct || 0));
+  m.querySelector("i").style.width = p + "%";
+  m.dataset.level = badAt != null && p >= badAt ? "bad" : warnAt != null && p >= warnAt ? "warn" : "";
+}
+
+function renderRouter() {
+  const r = state.router;
+  $("routerTitle").textContent = r.identity || "MikroTik";
+  document.title = `${r.identity || "Router"} · MikroTik Monitor`;
+  const sub = [
+    r.board && `<span>${escapeHtml(r.board)}</span>`,
+    r.version && `<span>RouterOS <b>${escapeHtml(r.version)}</b></span>`,
+    r.uptime && `<span>Up <b>${escapeHtml(formatUptime(r.uptime))}</b></span>`,
+    r.url && `<span class="num">${escapeHtml(r.url)}</span>`,
+  ].filter(Boolean);
+  $("routerSub").innerHTML = sub.join("");
+
+  $("cpuValue").textContent = (r.cpu ?? 0) + "%";
+  $("cpuCores").textContent = r.cpu_count ? `${r.cpu_count} cores` : "";
+  setMeter("cpuMeter", r.cpu, 70, 90);
+  $("memValue").textContent = (r.mem_pct ?? 0) + "%";
+  $("memDetail").textContent = r.mem_total ? `${formatBytes(r.mem_used)} of ${formatBytes(r.mem_total)}` : "";
+  setMeter("memMeter", r.mem_pct, 80, 92);
+
+  const online = state.devices.filter(d => d.status === "Online").length;
+  $("onlineValue").textContent = `${online} / ${state.devices.length}`;
+  setMeter("onlineMeter", state.devices.length ? (online / state.devices.length) * 100 : 0);
+  $("trafficSource").textContent = r.traffic_source ? `Per-device traffic from ${r.traffic_source}.` : "";
+}
+
+/* ---------------- Live status ---------------- */
+function setLive(kind, text) {
+  $("liveStatus").dataset.state = kind;
+  $("liveText").textContent = text;
+}
+function tickLive() {
+  if (state.inFlight) return;
+  if (state.lastError) { setLive("error", "Connection lost"); return; }
+  const paused = $("refreshInterval").value === "0";
+  if (state.lastOk) setLive(paused ? "idle" : "ok", (paused ? "Paused, updated " : "Live, updated ") + relTime(state.lastOk));
+}
+
+/* ---------------- Views ---------------- */
+function showLoginView() {
+  stopDashTimers();
+  $("dashboardView").classList.add("hidden");
+  $("loginView").classList.remove("hidden");
+  document.title = "Connect · MikroTik Monitor";
+  loadDiscoveredRouters();
+  if (!state.discoverTimer) state.discoverTimer = setInterval(loadDiscoveredRouters, 3000);
+  setTimeout(() => { const p = $("passInput"); if (!p.value) p.focus(); }, 0);
+}
+
+function showDashboardView() {
+  if (state.discoverTimer) { clearInterval(state.discoverTimer); state.discoverTimer = null; }
+  $("loginView").classList.add("hidden");
+  $("dashboardView").classList.remove("hidden");
+  if (!state.devices.length) renderSkeleton();
+  let startTab = location.hash.slice(1);
+  try { startTab = startTab || localStorage.getItem("mtmon-tab") || "overview"; } catch (e) {}
+  showTab(startTab);
+  loadDevices();
+  setupDashAutoRefresh();
+  if (!state.tickTimer) state.tickTimer = setInterval(tickLive, 1000);
+}
+
+function stopDashTimers() {
+  if (state.dashTimer) { clearInterval(state.dashTimer); state.dashTimer = null; }
+  if (state.tickTimer) { clearInterval(state.tickTimer); state.tickTimer = null; }
+}
+
+/* ---------------- Discovery & sign-in ---------------- */
+async function loadDiscoveredRouters() {
+  let data;
+  try { data = await api("/api/discover"); } catch (e) { return; }
+  const warn = $("discoveryWarn");
+  if (data.error) {
+    warn.innerHTML = `<svg aria-hidden="true"><use href="#i-alert"/></svg><span>${escapeHtml(data.error)}</span>`;
+    warn.classList.remove("hidden");
+  } else {
+    warn.classList.add("hidden");
+  }
+
+  const list = $("routerList");
+  const routers = data.routers || [];
+  if (!routers.length) {
+    list.innerHTML = data.listening
+      ? '<div class="empty"><strong><span class="scan-pulse"></span>Looking for routers…</strong>None found yet. Routers must be on the same network segment with neighbor discovery on. You can still connect by address.</div>'
+      : '<div class="empty"><strong>Discovery unavailable</strong>Enter the router address in the form to connect.</div>';
+    return;
+  }
+  // A router with several subnets on one bridge announces only the first address; when it is
+  // this device's gateway, the backend gives the gateway address (connect_ip) to use instead.
+  const addrNote = r => r.via === "gateway"
+    ? `<span class="router-note">${r.verified ? "Your gateway (same router, matched by MAC)" : "Your gateway, probably this router"}. It announces ${escapeHtml(r.ip)}.</span>`
+    : r.via === "routed" ? `<span class="router-note">On another subnet; reached through your gateway.</span>` : "";
+  list.innerHTML = routers.map(r => `
+    <button type="button" class="router-item" data-ip="${escapeHtml(r.connect_ip || r.ip)}" data-mac="${escapeHtml(r.mac)}"
+            aria-pressed="${!!state.selectedMac && state.selectedMac === r.mac}">
+      <span class="router-glyph" aria-hidden="true"><svg><use href="#i-router"/></svg></span>
+      <span class="router-title">${escapeHtml(r.identity || "MikroTik")}</span>
+      <span class="router-board">${escapeHtml(r.board || r.platform || "RouterOS")}</span>
+      <span class="router-meta num">
+        <span><strong>${escapeHtml(r.connect_ip || r.ip)}</strong></span>
+        ${r.version ? `<span>RouterOS ${escapeHtml(r.version)}</span>` : ""}
+        ${r.interface ? `<span>via ${escapeHtml(r.interface)}</span>` : ""}
+        <span>seen ${r.age_sec < 5 ? "just now" : r.age_sec + " s ago"}</span>
+      </span>
+      ${addrNote(r)}
+    </button>`).join("");
+
+  list.querySelectorAll(".router-item").forEach(item => item.addEventListener("click", () => {
+    state.selectedMac = item.dataset.mac;
+    $("hostInput").value = item.dataset.ip;
+    ($("userInput").value.trim() ? $("passInput") : $("userInput")).focus();
+    list.querySelectorAll(".router-item").forEach(b => b.setAttribute("aria-pressed", String(b === item)));
+  }));
+}
+
+$("probeBtn").addEventListener("click", async () => {
+  const btn = $("probeBtn");
+  btn.disabled = true;
+  try { await api("/api/discover/probe", { method: "POST" }); } catch (e) {}
+  setTimeout(() => { loadDiscoveredRouters(); btn.disabled = false; }, 700);
+});
+
+$("protoInput").addEventListener("change", (e) => {
+  const port = $("portInput");
+  if (e.target.value === "https" && port.value === "80") port.value = "443";
+  if (e.target.value === "http" && port.value === "443") port.value = "80";
+});
+
+$("passToggle").addEventListener("click", () => {
+  const input = $("passInput"), btn = $("passToggle");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  btn.textContent = show ? "Hide" : "Show";
+  btn.setAttribute("aria-pressed", String(show));
+});
+
+function showLoginError(msg) {
+  const el = $("loginError");
+  el.innerHTML = `<svg aria-hidden="true"><use href="#i-alert"/></svg><span>${escapeHtml(msg)}</span>`;
+  el.classList.remove("hidden");
+}
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("loginError").classList.add("hidden");
+  const host = $("hostInput").value.trim();
+  const port = parseInt($("portInput").value, 10);
+  const username = $("userInput").value.trim();
+  if (!host) { showLoginError("Enter the router's IP address or host name."); $("hostInput").focus(); return; }
+  if (!(port >= 1 && port <= 65535)) { showLoginError("Enter a port between 1 and 65535."); $("portInput").focus(); return; }
+  if (!username) { showLoginError("Enter the router username."); $("userInput").focus(); return; }
+
+  const btn = $("loginSubmitBtn");
+  btn.disabled = true;
+  btn.textContent = "Connecting…";
+  try {
+    await api("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ protocol: $("protoInput").value, host, port, username, password: $("passInput").value,
+                             remember: state.appMode && $("rememberInput").checked }),
+    });
+    $("passInput").value = "";
+    state.history = {};
+    state.lastOk = 0; state.lastError = "";
+    showDashboardView();
+  } catch (err) {
+    showLoginError(err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Connect";
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  try { await api("/api/logout", { method: "POST" }); } catch (e) {}
+  Object.assign(state, { devices: [], interfaces: [], router: {}, history: {}, usage: null, port: "", lastOk: 0, lastError: "" });
+  renderPortChip();
+  showLoginView();
+});
+
+/* ---------------- Polling ---------------- */
+async function loadDevices() {
+  if (state.inFlight) return; // never stack requests on a slow router
+  state.inFlight = true;
+  setLive("busy", "Updating…");
+  const errEl = $("dashError");
+  try {
+    const data = await api("/api/devices");
+    state.devices = data.devices || [];
+    state.interfaces = data.interfaces || [];
+    state.router = data.router || {};
+    state.usage = data.usage || null;
+    state.appCatalog = data.app_catalog || state.appCatalog || [];
+    state.lastOk = Date.now();
+    state.lastError = "";
+    if (data.error) {
+      // The collector's latest poll failed; these figures are from its last good poll.
+      errEl.innerHTML = `<svg aria-hidden="true"><use href="#i-alert"/></svg><span><strong>The router stopped answering.</strong> ${escapeHtml(data.error)} Showing the last figures received; retrying automatically.</span>`;
+      errEl.classList.remove("hidden");
+    } else {
+      errEl.classList.add("hidden");
+    }
+    applyControlState(data.control);
+    recordHistory();
+    renderRouter();
+    renderUsage();
+    renderTop();
+    renderInterfaces();
+    renderTable();
+    if ($("manageDialog").open) fillManage();
+    const badge = $("alertBadge");
+    badge.textContent = data.alerts_active || "";
+    badge.classList.toggle("hidden", !data.alerts_active);
+    if (state.tab !== "overview") loadTab(false);
+  } catch (err) {
+    if (err.status === 401) { showLoginView(); showLoginError(err.message || "Your session ended. Connect again."); return; }
+    state.lastError = err.message;
+    errEl.innerHTML = `<svg aria-hidden="true"><use href="#i-alert"/></svg><span><strong>Can't refresh data.</strong> ${escapeHtml(err.message)}${state.lastOk ? " The figures below are from the last successful update." : ""}</span>`;
+    errEl.classList.remove("hidden");
+    if (!state.devices.length) renderTable();
+  } finally {
+    state.inFlight = false;
+    tickLive();
+  }
+}
+
+function setupDashAutoRefresh() {
+  if (state.dashTimer) clearInterval(state.dashTimer);
+  state.dashTimer = null;
+  const ms = parseInt($("refreshInterval").value, 10);
+  if (ms > 0 && !document.hidden) state.dashTimer = setInterval(loadDevices, ms);
+  tickLive();
+}
+
+document.addEventListener("visibilitychange", () => {
+  if ($("dashboardView").classList.contains("hidden")) return;
+  if (document.hidden) {
+    if (state.dashTimer) { clearInterval(state.dashTimer); state.dashTimer = null; }
+  } else {
+    loadDevices();
+    setupDashAutoRefresh();
+  }
+});
+
+
+/* ---------------- Device controls (limits, internet access) ---------------- */
+let toastTimer = null;
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 4000);
+}
+
+function applyControlState(c) {
+  if (!c) return;
+  state.control = c;
+  $("unlockBtn").classList.toggle("hidden", !!c.unlocked);
+  $("controlState").classList.toggle("hidden", !c.unlocked);
+  $("controlStateText").textContent = c.unlocked ? `Changes allowed as ${c.username}` : "";
+}
+
+function openUnlock(afterKey, vpnKey) {
+  state.pendingManage = afterKey || "";
+  state.pendingVpn = vpnKey || "";
+  $("unlockError").classList.add("hidden");
+  $("wPass").value = "";
+  $("unlockDialog").showModal();
+  ($("wUser").value ? $("wPass") : $("wUser")).focus();
+}
+
+$("unlockBtn").addEventListener("click", () => openUnlock(""));
+$("lockBtn").addEventListener("click", async () => {
+  try { const r = await api("/api/control/lock", { method: "POST" }); applyControlState(r.control); } catch (e) {}
+  if ($("manageDialog").open) $("manageDialog").close();
+  toast("Device controls locked.");
+});
+
+$("unlockForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errEl = $("unlockError"), btn = $("unlockSubmit");
+  errEl.classList.add("hidden");
+  const username = $("wUser").value.trim();
+  if (!username) { errEl.textContent = "Enter the username of a router user that can make changes."; errEl.classList.remove("hidden"); return; }
+  btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const r = await api("/api/control/unlock", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password: $("wPass").value }),
+    });
+    $("wPass").value = "";
+    applyControlState(r.control);
+    $("unlockDialog").close();
+    toast(`Device controls unlocked as ${username}.`);
+    if (state.pendingManage) openManage(state.pendingManage);
+    else if (state.pendingVpn) toggleVpn(state.pendingVpn);
+  } catch (err) {
+    errEl.innerHTML = `<svg aria-hidden="true"><use href="#i-alert"/></svg><span>${escapeHtml(err.message)}</span>`;
+    errEl.classList.remove("hidden");
+  } finally {
+    btn.disabled = false; btn.textContent = "Unlock";
+  }
+});
+
+function openManage(key) {
+  if (!state.control.unlocked) { openUnlock(key); return; }
+  const d = state.devices.find(x => x.key === key);
+  if (!d) return;
+  state.manageKey = key;
+  $("manageError").classList.add("hidden");
+  $("mDown").value = d.limit && d.limit.down ? +(d.limit.down / 1e6).toFixed(2) : "";
+  $("mUp").value = d.limit && d.limit.up ? +(d.limit.up / 1e6).toFixed(2) : "";
+  renderAppTiles(d);
+  fillManage();
+  $("manageDialog").showModal();
+}
+
+function fillManage() {
+  if (!$("manageDialog").open && !state.manageKey) return;
+  const d = state.devices.find(x => x.key === state.manageKey);
+  if (!d) return;
+  $("mTitle").textContent = d.name || "Unnamed device";
+  $("mSub").innerHTML = [d.ip, d.mac !== "—" ? d.mac : "", d.vendor, d.port !== "—" ? d.port : ""]
+    .filter(Boolean).map(s => `<span>${escapeHtml(s)}</span>`).join("");
+  const blocked = !!d.blocked;
+  const access = $("mAccessText");
+  access.textContent = blocked ? "Disconnected. This device can't reach the internet." : "Connected. This device can reach the internet.";
+  access.classList.toggle("m-state-off", blocked);
+  const bb = $("mBlockBtn");
+  bb.textContent = blocked ? "Reconnect to internet" : "Disconnect from internet";
+  bb.className = blocked ? "btn btn-primary" : "btn btn-danger";
+  fillVpn(d);
+  $("mLimitText").textContent = d.limit
+    ? `Limited to ${d.limit.down ? formatBps(d.limit.down) : "unlimited"} download and ${d.limit.up ? formatBps(d.limit.up) : "unlimited"} upload. Current speed: ${formatBps(d.rx_bps)} down, ${formatBps(d.tx_bps)} up.`
+    : `No limit. Current speed: ${formatBps(d.rx_bps)} down, ${formatBps(d.tx_bps)} up.`;
+  $("mRemoveLimit").disabled = !d.limit;
+  const apps = d.apps || [];
+  $("mAppsText").textContent = apps.length ? `Blocked on this device: ${apps.map(appName).join(", ")}.` : "No apps blocked. Choose the ones this device shouldn't use.";
+  $("mAppsClear").disabled = !apps.length;
+}
+
+async function deviceAction(action, extra = {}) {
+  const errEl = $("manageError");
+  errEl.classList.add("hidden");
+  const buttons = $("manageDialog").querySelectorAll("button");
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const r = await api("/api/control/device", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: state.manageKey, action, ...extra }),
+    });
+    applyControlState(r.control);
+    toast(r.message || "Done.");
+    await loadDevices();
+    if (action === "unlimit") { $("mDown").value = ""; $("mUp").value = ""; }
+  } catch (err) {
+    if (err.data && err.data.locked) {
+      applyControlState({ unlocked: false });
+      $("manageDialog").close();
+      openUnlock(state.manageKey);
+      $("unlockError").textContent = err.message;
+      $("unlockError").classList.remove("hidden");
+      return;
+    }
+    errEl.innerHTML = `<svg aria-hidden="true"><use href="#i-alert"/></svg><span>${escapeHtml(err.message)}</span>`;
+    errEl.classList.remove("hidden");
+  } finally {
+    buttons.forEach(b => b.disabled = false);
+    fillManage();
+  }
+}
+
+/* VPN button on every device: in the table and the top 5 list. Hidden while the router has no VPN. */
+function vpnButton(d) {
+  if (!d.primary_ip || !(vpnInfo().available || d.vpn)) return "";
+  const busy = state.vpnBusy.has(d.key), name = d.name || d.ip;
+  const tip = d.vpn ? `${name} uses the VPN. Click to go back to the normal connection.` : `Send ${name}'s internet traffic through the VPN.`;
+  return `<button type="button" class="btn btn-sm btn-vpn" data-vpn="${escapeHtml(d.key)}" aria-pressed="${!!d.vpn}" aria-label="VPN for ${escapeHtml(name)}" title="${escapeHtml(tip)}"${busy ? " disabled" : ""}>${busy ? "VPN…" : d.vpn ? "VPN on" : "VPN"}</button>`;
+}
+async function toggleVpn(key) {
+  if (!state.control.unlocked) { openUnlock("", key); return; }
+  const d = state.devices.find(x => x.key === key);
+  if (!d || state.vpnBusy.has(key)) return;
+  const turnOn = !d.vpn;
+  state.vpnBusy.add(key);
+  renderTable(); renderTop();
+  try {
+    const r = await api("/api/control/device", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, action: turnOn ? "vpn_on" : "vpn_off" }),
+    });
+    applyControlState(r.control);
+    toast((r.message || "Done.") + (turnOn && !vpnInfo().running ? " The tunnel isn't connected right now." : ""));
+    await loadDevices();
+  } catch (err) {
+    if (err.data && err.data.locked) { applyControlState({ unlocked: false }); openUnlock("", key); }
+    else toast(err.message);
+  } finally {
+    state.vpnBusy.delete(key);
+    renderTable(); renderTop();
+  }
+}
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-vpn]");
+  if (btn) { e.stopPropagation(); toggleVpn(btn.dataset.vpn); }
+});
+function renderVpnCard() {
+  const v = vpnInfo(), direct = v.direct || [];
+  $("vpnCard").classList.toggle("hidden", !v.available);
+  if (!v.available) return;
+  $("vpnPill").innerHTML = `<span class="pill ${v.running ? "pill-ok" : "pill-bad"}">${escapeHtml(v.label || v.name || "VPN")} ${v.running ? "connected" : "not connected"}</span>`;
+  $("vpnAllWarn").classList.toggle("hidden", !v.all_devices);
+  const on = state.devices.filter(d => d.vpn).map(d => d.name || d.ip);
+  $("vpnUsers").textContent = on.length ? `On the VPN: ${on.join(", ")}.` : "No device is set to use the VPN.";
+  const html = direct.map(r => `<div class="vpn-row"><span>${escapeHtml(r.name || r.dst)}<small>${escapeHtml(r.dst)}</small></span><button type="button" class="btn btn-quiet btn-sm" data-vpndirect="${escapeHtml(r.id)}" aria-label="Remove ${escapeHtml(r.name || r.dst)}">Remove</button></div>`).join("");
+  if ($("vpnDirect").dataset.html !== html) { $("vpnDirect").innerHTML = html; $("vpnDirect").dataset.html = html; }
+}
+async function changeVpnDirect(body, btn) {
+  if (!state.control.unlocked) { openUnlock(""); return false; }
+  btn.disabled = true;
+  try {
+    const r = await api("/api/vpn/direct", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    applyControlState(r.control);
+    toast(r.message);
+    await loadDevices();
+    return true;
+  } catch (err) {
+    if (err.data && err.data.locked) { applyControlState({ unlocked: false }); openUnlock(""); }
+    else toast(err.message);
+    return false;
+  } finally { btn.disabled = false; }
+}
+$("vpnDirectForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const add = $("vpnDirectInput").value.trim();
+  if (add && await changeVpnDirect({ add }, $("vpnDirectAdd"))) $("vpnDirectInput").value = "";
+});
+$("vpnDirect").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-vpndirect]");
+  if (btn) changeVpnDirect({ remove: btn.dataset.vpndirect }, btn);
+});
+function vpnInfo() { return (state.router && state.router.vpn) || {}; }
+function fillVpn(d) {
+  const v = vpnInfo(), on = !!d.vpn;
+  const name = v.label || v.name || "the VPN";
+  const where = v.server ? ` (${v.server})` : "";
+  let tunnel = "";
+  if (v.available && v.name) {
+    tunnel = v.running ? `<span class="m-vpn-state up">Tunnel ${escapeHtml(v.name)} is connected.</span>`
+      : `<span class="m-vpn-state down">Tunnel ${escapeHtml(v.name)} is ${v.disabled ? "disabled" : "not connected"}; VPN devices use the normal connection until it comes up.</span>`;
+  }
+  const text = $("mVpnText");
+  if (!v.available) {
+    text.textContent = "No VPN is set up on this router. It needs a routing table named \"vpn\" whose default route goes through a VPN tunnel.";
+  } else {
+    text.innerHTML = (on ? `On. This device's internet traffic goes through ${escapeHtml(name)}${escapeHtml(where)}. ` : `Off. This device uses your normal internet connection. `) + tunnel;
+  }
+  const btn = $("mVpnBtn");
+  btn.textContent = on ? "Stop using VPN" : "Use VPN";
+  btn.className = on ? "btn btn-quiet" : "btn btn-primary";
+  btn.disabled = !v.available && !on;
+  $("mVpnHint").textContent = d.type === "DHCP"
+    ? "This device's address comes from a dynamic DHCP lease. If it changes, turn the VPN on again, or make the lease static in WinBox (IP > DHCP Server > Leases > Make Static)."
+    : "Local traffic (other devices, the router, the NAS) never goes through the VPN. DNS lookups go through the VPN too, except on devices with blocked apps.";
+}
+$("mVpnBtn").addEventListener("click", () => {
+  const d = state.devices.find(x => x.key === state.manageKey);
+  if (d) deviceAction(d.vpn ? "vpn_off" : "vpn_on");
+});
+$("mBlockBtn").addEventListener("click", () => {
+  const d = state.devices.find(x => x.key === state.manageKey);
+  if (d) deviceAction(d.blocked ? "unblock" : "block");
+});
+$("mApplyLimit").addEventListener("click", () => {
+  const down = $("mDown").value.trim(), up = $("mUp").value.trim();
+  if (!down && !up) {
+    $("manageError").innerHTML = '<svg aria-hidden="true"><use href="#i-alert"/></svg><span>Enter a download or upload limit in Mbps.</span>';
+    $("manageError").classList.remove("hidden");
+    $("mDown").focus();
+    return;
+  }
+  deviceAction("limit", { down_mbps: down, up_mbps: up });
+});
+$("mRemoveLimit").addEventListener("click", () => deviceAction("unlimit"));
+/* Blocked apps (inside the Manage dialog) */
+function appName(key) { return ((state.appCatalog || []).find(a => a.key === key) || { name: key }).name; }
+function renderAppTiles(d) {
+  const chosen = new Set(d.apps || []);
+  $("mApps").innerHTML = (state.appCatalog || []).map(a =>
+    `<label class="app-tile" title="${escapeHtml(a.note || "")}"><input type="checkbox" value="${escapeHtml(a.key)}"${chosen.has(a.key) ? " checked" : ""}/>${escapeHtml(a.name)}</label>`).join("");
+  updateAppNote();
+}
+function checkedApps() { return Array.from($("mApps").querySelectorAll("input:checked")).map(i => i.value); }
+function updateAppNote() {
+  const notes = (state.appCatalog || []).filter(a => a.note && checkedApps().includes(a.key)).map(a => `${a.name}: ${a.note}`);
+  $("mAppsNote").textContent = notes.length ? notes.join(" ")
+    : "Blocks each app's servers, found through the router's DNS. The device is made to use the router for DNS; a VPN can still get around it. Turn the device's Wi-Fi off and on once so it forgets addresses it already knew.";
+}
+$("mApps").addEventListener("change", updateAppNote);
+$("mAppsSave").addEventListener("click", () => deviceAction("apps", { apps: checkedApps() }));
+$("mAppsClear").addEventListener("click", () => {
+  $("mApps").querySelectorAll("input").forEach(i => { i.checked = false; });
+  deviceAction("apps", { apps: [] });
+});
+
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  const [down, up] = b.dataset.preset.split(",");
+  $("mDown").value = down; $("mUp").value = up;
+}));
+
+document.querySelectorAll("dialog").forEach(dlg => {
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); }); // click on backdrop
+  dlg.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => dlg.close()));
+});
+$("manageDialog").addEventListener("close", () => { state.manageKey = ""; });
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-manage]");
+  if (btn) { e.stopPropagation(); openManage(btn.dataset.manage); }
+});
+
+/* ---------------- Controls ---------------- */
+function sortBy(col) {
+  if (state.justResized) return;
+  if (state.sortCol === col) state.sortAsc = !state.sortAsc;
+  else { state.sortCol = col; state.sortAsc = !(col === "speed" || col === "bandwidth"); }
+  try { localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify({ col: state.sortCol, asc: state.sortAsc })); } catch (e) {}
+  renderTable();
+}
+document.querySelectorAll("#deviceTable th[data-col]").forEach(th => {
+  th.addEventListener("click", () => sortBy(th.dataset.col));
+  th.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sortBy(th.dataset.col); } });
+});
+
+document.querySelectorAll("[data-filter]").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll("[data-filter]").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+  state.filter = btn.dataset.filter;
+  renderTable();
+}));
+
+$("searchInput").addEventListener("input", e => { state.query = e.target.value.trim().toLowerCase(); renderTable(); });
+$("searchInput").addEventListener("keydown", e => { if (e.key === "Escape") { e.target.value = ""; state.query = ""; renderTable(); e.target.blur(); } });
+document.addEventListener("keydown", e => {
+  if (e.key !== "/" || $("dashboardView").classList.contains("hidden")) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  e.preventDefault();
+  $("searchInput").focus();
+});
+$("refreshBtn").addEventListener("click", loadDevices);
+$("refreshInterval").addEventListener("change", setupDashAutoRefresh);
+$("exportBtn").addEventListener("click", exportCsv);
+
+
+/* ---------------- Section tabs ---------------- */
+const TABS = ["overview", "alerts", "wan", "logs", "firewall", "tools"];
+state.tab = "overview";
+state.fwTab = "filter";
+state.tool = "ping";
+
+function showTab(name) {
+  if (!TABS.includes(name)) name = "overview";
+  state.tab = name;
+  document.querySelectorAll(".tabs [data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  document.querySelectorAll(".tab-page").forEach(p => { p.hidden = p.dataset.page !== name; });
+  try { history.replaceState(null, "", "#" + name); localStorage.setItem("mtmon-tab", name); } catch (e) {}
+  loadTab(true);
+}
+function loadTab(first) {
+  if (state.tab === "alerts") loadAlerts();
+  else if (state.tab === "wan") { loadWan(); if (first) loadIsp(false); }
+  else if (state.tab === "logs" && (first || $("logLive").checked)) loadLogs();
+  else if (state.tab === "firewall" && first && !state.fw) loadFirewall();
+}
+document.querySelectorAll(".tabs [data-tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+document.addEventListener("click", (e) => { const g = e.target.closest("[data-goto]"); if (g) showTab(g.dataset.goto); });
+
+function fmtWhen(ts) {
+  if (!ts) return "—";
+  return new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+function fmtDuration(sec) {
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 60) return `${sec} s`;
+  if (sec < 3600) return `${Math.floor(sec / 60)} min`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)} h ${Math.floor(sec % 3600 / 60)} min`;
+  return `${Math.floor(sec / 86400)} d ${Math.floor(sec % 86400 / 3600)} h`;
+}
+function fmtMs(v) { return v == null ? "—" : (v < 10 ? v.toFixed(2) : v.toFixed(1)) + " ms"; }
+function showErr(id, msg) {
+  const el = $(id);
+  if (!msg) { el.classList.add("hidden"); return; }
+  el.innerHTML = `<svg aria-hidden="true"><use href="#i-alert"/></svg><span>${escapeHtml(msg)}</span>`;
+  el.classList.remove("hidden");
+}
+function postJson(path, body) {
+  return api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+}
+
+/* ---------------- Alerts ---------------- */
+async function loadAlerts() {
+  try { state.alertData = await api("/api/alerts"); } catch (e) { return; }
+  renderAlerts();
+}
+
+function typeLabel(key) {
+  const t = ((state.alertData && state.alertData.settings.types) || []).find(x => x.key === key);
+  return t ? t.label : key;
+}
+
+function renderAlerts() {
+  const d = state.alertData;
+  if (!d) return;
+  const now = Date.now() / 1000;
+  $("alertActiveCount").textContent = d.active.length ? String(d.active.length) : "";
+  $("alertActive").innerHTML = d.active.length ? d.active.map(a => `
+    <div class="alert-item ${a.ack ? "acked" : ""}">
+      <span class="sev" aria-hidden="true"></span>
+      <div>
+        <div class="alert-title">${escapeHtml(a.title)}${a.target ? ` <span class="muted">${escapeHtml(a.target)}</span>` : ""}</div>
+        <div class="alert-detail">${escapeHtml(a.detail)}</div>
+        <div class="alert-meta">Since ${escapeHtml(fmtWhen(a.started))}, ${escapeHtml(fmtDuration(now - a.started))} ago${a.ack ? ". Acknowledged" : ""}</div>
+      </div>
+      ${a.ack ? "" : `<button type="button" class="btn btn-sm" data-ack="${escapeHtml(a.id)}">Acknowledge</button>`}
+    </div>`).join("")
+    : `<div class="all-clear"><span class="dot" aria-hidden="true"></span>No active alerts</div>`;
+
+  $("alertHistory").innerHTML = d.history.length ? d.history.map(a => `
+    <tr>
+      <td class="nowrap num">${escapeHtml(fmtWhen(a.started))}</td>
+      <td><strong>${escapeHtml(a.title)}</strong>${a.target ? ` <span class="muted">${escapeHtml(a.target)}</span>` : ""}<div class="muted">${escapeHtml(a.detail)}</div></td>
+      <td class="nowrap">${a.resolved ? `<span class="pill pill-muted">Resolved</span><div class="muted">after ${escapeHtml(fmtDuration(a.resolved - a.started))}</div>` : `<span class="pill pill-bad">Open</span>`}</td>
+    </tr>`).join("")
+    : `<tr class="table-empty"><td colspan="3"><strong>No alerts yet</strong>Alerts appear here when a rule fires.</td></tr>`;
+
+  const s = d.settings;
+  $("channelList").innerHTML = s.channels.length ? s.channels.map(c => {
+    const status = c.last_at == null ? "Not used yet"
+      : c.last_ok ? `<span class="status-ok">Delivered ${escapeHtml(fmtWhen(c.last_at))}</span>`
+      : `<span class="status-bad">Failed ${escapeHtml(fmtWhen(c.last_at))}: ${escapeHtml(c.last_error)}</span>`;
+    return `<div class="channel">
+      <div><div class="channel-name">${escapeHtml(c.name)} ${c.enabled ? "" : '<span class="tag tag-off">Off</span>'}</div><div class="channel-url">${escapeHtml(c.url_hint)}</div></div>
+      <button type="button" class="btn btn-sm" data-channel="${escapeHtml(c.id)}">Edit</button>
+      <div class="channel-meta">${c.types.map(k => `<span class="chip-sm">${escapeHtml(typeLabel(k))}</span>`).join("")}<span>${status}</span></div>
+    </div>`;
+  }).join("") : `<div class="empty"><strong>No channels yet</strong>Add Telegram, ntfy, Discord, Slack, Gotify, Pushover or a JSON webhook to get alerts on your phone.</div>`;
+
+  if (!state.rulesFilled) fillRules();
+}
+
+function fillRules() {
+  const d = state.alertData;
+  if (!d) return;
+  const s = d.settings;
+  state.rulesFilled = true;
+  $("ruleCpu").value = s.cpu_threshold;
+  $("ruleLoss").value = s.loss_threshold;
+  $("ruleHold").value = s.hold_sec;
+  $("rulePing").value = s.ping_target;
+  $("rulePingOn").checked = !!s.ping_enabled;
+  const custom = Array.isArray(s.watch_ifaces);
+  document.querySelectorAll('input[name="watchMode"]').forEach(r => { r.checked = r.value === (custom ? "custom" : "auto"); });
+  const chosen = new Set(custom ? s.watch_ifaces : []);
+  $("watchList").innerHTML = d.interfaces.map(i =>
+    `<label><input type="checkbox" value="${escapeHtml(i.name)}"${chosen.has(i.name) ? " checked" : ""}/>${escapeHtml(i.name)}</label>`).join("");
+  updateWatchMode();
+}
+function updateWatchMode() {
+  const custom = document.querySelector('input[name="watchMode"]:checked')?.value === "custom";
+  $("watchList").classList.toggle("hidden", !custom);
+  $("watchHint").classList.toggle("hidden", custom);
+}
+document.querySelectorAll('input[name="watchMode"]').forEach(r => r.addEventListener("change", updateWatchMode));
+
+$("rulesForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showErr("rulesError", "");
+  const custom = document.querySelector('input[name="watchMode"]:checked')?.value === "custom";
+  const btn = $("rulesSave");
+  btn.disabled = true;
+  try {
+    await postJson("/api/monitor/settings", {
+      cpu_threshold: $("ruleCpu").value, loss_threshold: $("ruleLoss").value, hold_sec: $("ruleHold").value,
+      ping_target: $("rulePing").value.trim(), ping_enabled: $("rulePingOn").checked,
+      watch_ifaces: custom ? Array.from($("watchList").querySelectorAll("input:checked")).map(i => i.value) : null,
+    });
+    toast("Alert rules saved.");
+    state.rulesFilled = false;
+    loadAlerts();
+  } catch (err) {
+    showErr("rulesError", err.message);
+  } finally { btn.disabled = false; }
+});
+
+document.addEventListener("click", async (e) => {
+  const ack = e.target.closest("[data-ack]");
+  if (ack) { try { await postJson("/api/alerts/ack", { id: ack.dataset.ack }); } catch (err) {} loadAlerts(); return; }
+  const ch = e.target.closest("[data-channel]");
+  if (ch) openChannel(ch.dataset.channel);
+});
+$("alertClearBtn").addEventListener("click", async () => {
+  if (!confirm("Clear the alert history? Active alerts stay.")) return;
+  try { await postJson("/api/alerts/clear"); } catch (err) {}
+  loadAlerts();
+});
+
+/* Channel dialog */
+function openChannel(id) {
+  const s = state.alertData.settings;
+  const c = s.channels.find(x => x.id === id) || null;
+  state.channelId = c ? c.id : "";
+  $("channelTitle").textContent = c ? "Edit notification channel" : "Add notification channel";
+  $("chName").value = c ? c.name : "";
+  $("chUrl").value = "";
+  $("chUrl").placeholder = c ? `${c.url_hint}  (leave blank to keep)` : "ntfys://ntfy.sh/my-router-alerts";
+  $("chEnabled").checked = c ? c.enabled : true;
+  const types = new Set(c ? c.types : s.types.map(t => t.key));
+  $("chTypes").innerHTML = s.types.map(t =>
+    `<label title="${escapeHtml(t.desc)}"><input type="checkbox" value="${escapeHtml(t.key)}"${types.has(t.key) ? " checked" : ""}/>${escapeHtml(t.label)}</label>`).join("");
+  $("chFormats").innerHTML = Object.values(s.schemes).map(f => `<li>${escapeHtml(f)}</li>`).join("");
+  $("chDelete").classList.toggle("hidden", !c);
+  showErr("channelError", "");
+  $("channelOk").classList.add("hidden");
+  $("channelDialog").showModal();
+  $("chName").focus();
+}
+$("channelAddBtn").addEventListener("click", () => openChannel(""));
+function channelBody() {
+  return {
+    id: state.channelId || undefined, name: $("chName").value.trim(), url: $("chUrl").value.trim(),
+    enabled: $("chEnabled").checked,
+    types: Array.from($("chTypes").querySelectorAll("input:checked")).map(i => i.value),
+  };
+}
+$("channelForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showErr("channelError", "");
+  try {
+    await postJson("/api/monitor/channel", channelBody());
+    $("channelDialog").close();
+    toast("Channel saved.");
+    loadAlerts();
+  } catch (err) { showErr("channelError", err.message); }
+});
+$("chTest").addEventListener("click", async () => {
+  showErr("channelError", "");
+  $("channelOk").classList.add("hidden");
+  const b = channelBody();
+  if (!b.url && !b.id) { showErr("channelError", "Enter the channel URL to test."); return; }
+  $("chTest").disabled = true;
+  try {
+    const r = await postJson("/api/monitor/channel/test", { id: b.id, url: b.url });
+    $("channelOk").textContent = r.message || "Test notification sent.";
+    $("channelOk").classList.remove("hidden");
+  } catch (err) { showErr("channelError", err.message); }
+  finally { $("chTest").disabled = false; }
+});
+$("chDelete").addEventListener("click", async () => {
+  if (!confirm("Delete this notification channel?")) return;
+  try { await postJson("/api/monitor/channel/delete", { id: state.channelId }); } catch (err) {}
+  $("channelDialog").close();
+  loadAlerts();
+});
+
+/* ---------------- WAN ---------------- */
+async function loadWan() {
+  let d;
+  try { d = await api("/api/wan"); } catch (e) { return; }
+  const w = d.wan;
+  const rows = [];
+  if (w) {
+    $("wanPill").innerHTML = w.running ? '<span class="pill pill-ok">Up</span>' : '<span class="pill pill-bad">Down</span>';
+    rows.push(["Interface", `${escapeHtml(w.iface)}${w.comment ? ` <span class="muted">${escapeHtml(w.comment)}</span>` : ""}`]);
+    rows.push(["Public IP", w.public_ip ? `<span class="num">${escapeHtml(w.public_ip)}</span>` : '<span class="muted">Not known (behind another router, or DDNS off)</span>']);
+    if (w.dns_name) rows.push(["DNS name", escapeHtml(w.dns_name)]);
+    rows.push(["Address", w.addresses.length ? `<span class="num">${w.addresses.map(escapeHtml).join(", ")}</span>` : '<span class="muted">—</span>']);
+    rows.push(["Gateway", w.gateway ? `<span class="num">${escapeHtml(w.gateway)}</span> ${w.route_active ? '<span class="pill pill-ok">Default route active</span>' : '<span class="pill pill-bad">Route inactive</span>'}` : '<span class="muted">No default route</span>']);
+    if (w.dhcp) rows.push(["DHCP client", `${escapeHtml(w.dhcp.status || "—")}${w.dhcp.expires ? ` <span class="muted">lease ${escapeHtml(w.dhcp.expires)}</span>` : ""}`]);
+    if (w.pppoe) rows.push(["PPPoE", `${w.pppoe.running ? "Connected" : "Not connected"}${w.pppoe.user ? ` <span class="muted">as ${escapeHtml(w.pppoe.user)}</span>` : ""}`]);
+    rows.push(["Speed now", `<span class="num"><span style="color:var(--rx)">↓ ${formatBps(w.rx_bps)}</span>&nbsp;&nbsp;<span style="color:var(--tx)">↑ ${formatBps(w.tx_bps)}</span></span>`]);
+  }
+  $("wanInfo").innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+
+  const p = d.ping;
+  $("pingTitle").textContent = p.target ? `Latency to ${p.target}` : "Latency";
+  showErr("pingError", !p.enabled ? "The ping monitor is off. Turn it on under Alerts, Alert rules." : p.error);
+  $("pingNow").textContent = p.current ? (p.current.loss >= 100 ? "Timeout" : fmtMs(p.current.rtt)) : "—";
+  $("pingAvg").textContent = fmtMs(p.avg_ms);
+  $("pingLoss").textContent = p.loss_avg == null ? "—" : p.loss_avg + "%";
+  renderPingChart(p.samples || []);
+}
+
+function renderPingChart(samples) {
+  const W = 700, H = 170, n = 360;
+  const rtts = samples.map(s => s.rtt).filter(v => v != null);
+  const max = Math.max(10, ...rtts) * 1.15;
+  // A full hour fills the width; a shorter history is stretched across it.
+  const span = Math.max(1, Math.min(n, samples.length) - 1);
+  const x = i => W * i / span;
+  $("pingFrom").textContent = samples.length ? new Date(samples[0].t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+  const y = v => H - 4 - (v / max) * (H - 12);
+  let line = "", started = false;
+  samples.forEach((s, i) => {
+    if (s.rtt == null) { started = false; return; }
+    line += (started ? "L" : "M") + x(i).toFixed(1) + " " + y(s.rtt).toFixed(1);
+    started = true;
+  });
+  const bars = samples.map((s, i) => s.loss > 0
+    ? `<rect class="lossbar" x="${(x(i) - 1).toFixed(1)}" y="${(H - (s.loss / 100) * 40).toFixed(1)}" width="2.4" height="${((s.loss / 100) * 40).toFixed(1)}"><title>${s.loss}% loss</title></rect>` : "").join("");
+  const grid = [0.25, 0.5, 0.75].map(f => `<line class="grid" x1="0" x2="${W}" y1="${(H * f).toFixed(0)}" y2="${(H * f).toFixed(0)}"/>`).join("");
+  $("pingChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Latency over the last hour">${grid}${bars}<path class="rtt" d="${line}"/></svg>`;
+  $("pingLegend").textContent = samples.length ? `Top of chart ${Math.round(max)} ms; red bars show packet loss` : "Collecting the first samples…";
+}
+
+
+/* ---------------- Internet provider ---------------- */
+function ispPlace(c) {
+  // City and region are often the same word; "Lagos, Lagos, Nigeria" reads like a bug.
+  const a = [c.city, c.region, c.country].filter(Boolean);
+  return a.filter((v, i) => a.indexOf(v) === i).join(", ");
+}
+function ispAge(s) {
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+}
+async function loadIsp(force) {
+  const btn = $("ispAgain");
+  btn.disabled = true; btn.textContent = "Checking…";
+  try { state.isp = await api("/api/isp" + (force ? "?force=1" : "")); }
+  catch (e) { state.isp = { valid: false, error: e.message }; }
+  finally { btn.disabled = false; btn.textContent = "Check again"; }
+  renderIsp();
+}
+function renderIsp() {
+  const c = state.isp;
+  if (!c) return;
+  const ip = $("ispIp"), name = $("ispName");
+  if (!c.valid) {
+    ip.textContent = "Not known"; ip.classList.add("pending");
+    name.textContent = c.error || "The lookup did not return an answer."; name.classList.add("bad");
+    $("ispMeta").textContent = ""; $("ispDet").innerHTML = ""; $("ispFlags").innerHTML = "";
+    return;
+  }
+  ip.textContent = c.ip; ip.classList.remove("pending");
+  name.textContent = c.isp || "Provider not reported"; name.classList.remove("bad");
+  const place = ispPlace(c);
+  $("ispMeta").textContent = (place ? `Seen from ${place}. ` : "") + `Checked ${ispAge(c.checked_age_s || 0)}.` +
+    (c.error ? ` The latest check failed: ${c.error}` : "");
+  const flags = [];
+  if (c.mobile) flags.push('<span class="pill pill-muted">Mobile network</span>');
+  if (c.proxy) flags.push('<span class="pill pill-bad">VPN or proxy</span>');
+  if (c.hosting) flags.push('<span class="pill pill-muted">Data centre address</span>');
+  $("ispFlags").innerHTML = flags.join("");
+  const row = (k, v, mono) => v ? `<dt>${k}</dt><dd${mono ? ' class="num"' : ""}>${escapeHtml(v)}</dd>` : "";
+  const network = c.as_name && c.asn && !c.asn.includes(c.as_name) ? `${c.asn} (${c.as_name})` : c.asn;
+  $("ispDet").innerHTML = row("Organisation", c.org) + row("Network", network) + row("Location", place) +
+    row("Time zone", c.timezone, true) + row("Lookup round trip", c.rtt_ms != null ? c.rtt_ms + " ms" : "", true) +
+    row("Looked up", c.source === "router" ? "The router's public address" : "This device's own connection (the router's public address isn't known)");
+}
+$("ispAgain").addEventListener("click", () => loadIsp(true));
+
+/* ---------------- Logs ---------------- */
+async function loadLogs() {
+  try { state.logs = (await api("/api/logs")).lines || []; } catch (e) { $("logCount").textContent = e.message; return; }
+  const topics = new Set();
+  state.logs.forEach(l => l.topics.split(",").forEach(t => t && topics.add(t)));
+  const sel = $("logTopic"), cur = sel.value;
+  const opts = '<option value="">All topics</option>' + Array.from(topics).sort().map(t => `<option${t === cur ? " selected" : ""}>${escapeHtml(t)}</option>`).join("");
+  if (sel.dataset.sig !== opts) { sel.innerHTML = opts; sel.dataset.sig = opts; }
+  renderLogs();
+}
+function renderLogs() {
+  const q = $("logSearch").value.trim().toLowerCase(), topic = $("logTopic").value;
+  const rows = (state.logs || []).filter(l =>
+    (!topic || l.topics.split(",").includes(topic)) && (!q || (l.message + " " + l.topics).toLowerCase().includes(q)));
+  $("logCount").textContent = `${rows.length} of ${(state.logs || []).length} lines`;
+  $("logBody").innerHTML = rows.slice(0, 1000).map(l => {
+    const t = l.topics.split(",");
+    const cls = t.some(x => x === "error" || x === "critical") ? "row-error" : t.includes("warning") ? "row-warn" : "";
+    return `<tr class="${cls}"><td class="nowrap num">${escapeHtml(l.time)}</td><td class="nowrap">${t.map(x => `<span class="topic">${escapeHtml(x)}</span>`).join("")}</td><td>${escapeHtml(l.message)}</td></tr>`;
+  }).join("") || `<tr class="table-empty"><td colspan="3"><strong>No log lines match</strong>Clear the search or choose All topics.</td></tr>`;
+}
+$("logSearch").addEventListener("input", renderLogs);
+$("logTopic").addEventListener("change", renderLogs);
+
+/* ---------------- Firewall ---------------- */
+async function loadFirewall() {
+  $("fwBody").innerHTML = `<tr><td colspan="8" class="muted"><span class="spinner"></span> Loading…</td></tr>`;
+  try { state.fw = await api("/api/firewall"); } catch (e) { $("fwBody").innerHTML = `<tr class="table-empty"><td colspan="8"><strong>Couldn't load the firewall</strong>${escapeHtml(e.message)}</td></tr>`; return; }
+  $("fwCountFilter").textContent = state.fw.filter.length;
+  $("fwCountNat").textContent = state.fw.nat.length;
+  $("fwCountLists").textContent = state.fw.lists.length;
+  renderFirewall();
+}
+function ruleMatch(r) {
+  const parts = [];
+  if (r.protocol) parts.push(r.protocol);
+  if (r.src || r.src_port) parts.push(`from ${r.src || "any"}${r.src_port ? ":" + r.src_port : ""}`);
+  if (r.dst || r.dst_port) parts.push(`to ${r.dst || "any"}${r.dst_port ? ":" + r.dst_port : ""}`);
+  if (r.in) parts.push(`in ${r.in}`);
+  if (r.out) parts.push(`out ${r.out}`);
+  if (r.state) parts.push(r.state);
+  return parts.join(", ") || "any";
+}
+function renderFirewall() {
+  if (!state.fw) return;
+  const q = $("fwSearch").value.trim().toLowerCase();
+  const match = o => !q || JSON.stringify(o).toLowerCase().includes(q);
+  if (state.fwTab === "lists") {
+    $("fwHead").innerHTML = "<tr><th>List</th><th>Address</th><th>Comment</th><th>Timeout</th><th>Added</th></tr>";
+    const rows = state.fw.lists.filter(match);
+    $("fwBody").innerHTML = rows.map(e => `<tr class="${e.disabled ? "dim" : ""}"><td class="nowrap"><strong>${escapeHtml(e.list)}</strong>${e.dynamic ? '<span class="tag tag-dyn">Dynamic</span>' : ""}</td><td class="num nowrap">${escapeHtml(e.address)}</td><td>${escapeHtml(e.comment)}</td><td class="nowrap">${escapeHtml(e.timeout || "—")}</td><td class="nowrap">${escapeHtml(e.created || "—")}</td></tr>`).join("")
+      || `<tr class="table-empty"><td colspan="5"><strong>No address-list entries</strong></td></tr>`;
+    return;
+  }
+  const nat = state.fwTab === "nat";
+  $("fwHead").innerHTML = `<tr><th>#</th><th>Chain</th><th>Action</th><th>Matches</th>${nat ? "<th>To</th>" : ""}<th>Comment</th><th>Packets</th><th>Bytes</th></tr>`;
+  const rows = state.fw[state.fwTab].filter(match);
+  $("fwBody").innerHTML = rows.map(r => `<tr class="${r.disabled ? "dim" : ""}">
+      <td class="num">${r.n}</td><td class="nowrap">${escapeHtml(r.chain)}</td>
+      <td class="nowrap"><span class="act act-${escapeHtml(r.action)}">${escapeHtml(r.action)}</span></td>
+      <td>${escapeHtml(ruleMatch(r))}</td>${nat ? `<td class="num nowrap">${escapeHtml(r.to || "—")}</td>` : ""}
+      <td>${escapeHtml(r.comment)}${r.managed ? '<span class="tag tag-managed">This app</span>' : ""}${r.dynamic ? '<span class="tag tag-dyn">Dynamic</span>' : ""}${r.disabled ? '<span class="tag tag-off">Disabled</span>' : ""}</td>
+      <td class="num nowrap">${r.packets.toLocaleString()}</td><td class="num nowrap">${formatBytes(r.bytes)}</td></tr>`).join("")
+    || `<tr class="table-empty"><td colspan="8"><strong>No rules match</strong></td></tr>`;
+}
+document.querySelectorAll("[data-fw]").forEach(b => b.addEventListener("click", () => {
+  state.fwTab = b.dataset.fw;
+  document.querySelectorAll("[data-fw]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  renderFirewall();
+}));
+$("fwSearch").addEventListener("input", renderFirewall);
+$("fwRefresh").addEventListener("click", loadFirewall);
+
+/* ---------------- Tools ---------------- */
+document.querySelectorAll("[data-tool]").forEach(b => b.addEventListener("click", () => {
+  state.tool = b.dataset.tool;
+  document.querySelectorAll("[data-tool]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  $("toolCountField").classList.toggle("hidden", state.tool !== "ping");
+}));
+$("toolForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showErr("toolError", "");
+  const btn = $("toolRun");
+  const address = $("toolAddr").value.trim();
+  if (!address) { showErr("toolError", "Enter an IP address or host name."); return; }
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Running';
+  $("toolSummary").textContent = state.tool === "ping" ? `Pinging ${address}…` : `Tracing the route to ${address}…`;
+  $("toolHead").innerHTML = ""; $("toolBody").innerHTML = "";
+  try {
+    const r = await postJson(`/api/tools/${state.tool}`, { address, count: $("toolCount").value });
+    if (state.tool === "ping") {
+      $("toolSummary").textContent = `${r.sent} sent, ${r.received} received, ${r.loss}% loss` +
+        (r.avg_ms != null ? `. Round trip min ${fmtMs(r.min_ms)}, average ${fmtMs(r.avg_ms)}, max ${fmtMs(r.max_ms)}` : "");
+      $("toolHead").innerHTML = "<tr><th>Seq</th><th>Host</th><th>Time</th><th>TTL</th><th>Size</th><th>Status</th></tr>";
+      $("toolBody").innerHTML = r.replies.map(x => `<tr><td class="num">${x.seq}</td><td class="num">${escapeHtml(x.host)}</td><td class="num">${fmtMs(x.time_ms)}</td><td class="num">${escapeHtml(x.ttl)}</td><td class="num">${escapeHtml(x.size)}</td><td>${escapeHtml(x.status || (x.time_ms != null ? "reply" : ""))}</td></tr>`).join("");
+    } else {
+      $("toolSummary").textContent = `${r.hops.length} hops to ${r.address}`;
+      $("toolHead").innerHTML = "<tr><th>Hop</th><th>Address</th><th>Loss</th><th>Last</th><th>Average</th><th>Best</th><th>Worst</th><th>Status</th></tr>";
+      $("toolBody").innerHTML = r.hops.map(h => `<tr><td class="num">${h.hop}</td><td class="num">${escapeHtml(h.address || "*")}</td><td class="num">${escapeHtml(h.loss)}</td><td class="num">${fmtMs(h.last_ms)}</td><td class="num">${fmtMs(h.avg_ms)}</td><td class="num">${fmtMs(h.best_ms)}</td><td class="num">${fmtMs(h.worst_ms)}</td><td>${escapeHtml(h.status)}</td></tr>`).join("");
+    }
+  } catch (err) {
+    $("toolSummary").textContent = "";
+    showErr("toolError", err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Run";
+  }
+});
+
+/* ---------------- Boot ---------------- */
+initResizableColumns();
+updateSortHeaders();
+// Lets the desktop app know its window is still open (the app quits when this stops).
+if (!NATIVE) setInterval(() => { fetch("/api/health", { cache: "no-store" }).catch(() => {}); }, 10000);
+
+(async function init() {
+  try {
+    const data = await api("/api/session");
+    state.appMode = !!data.app_mode;
+    $("rememberRow").classList.toggle("hidden", !state.appMode);
+    if (data.authenticated) { showDashboardView(); return; }
+    if (data.saved) {
+      $("protoInput").value = data.saved.protocol || "https";
+      $("hostInput").value = data.saved.host || "";
+      $("portInput").value = data.saved.port || "";
+      $("userInput").value = data.saved.username || "";
+    }
+    showLoginView();
+    if (data.autologin_error) showLoginError(data.autologin_error);
+  } catch (e) {
+    showLoginView();
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# Allow-list: only the files named here are ever uploaded.
+/*
+!/.gitignore
+!/README.md
+!/THIRD_PARTY_NOTICES.md
+!/mikrotik_monitor-v7.py
+!/make_icon.py
+!/app.ico
+!/build.ps1
+!/build-all.bat
+!/router-setup.rsc
+!/android/
+
+# Android build output and per-PC settings
+/android/.gradle/
+/android/.kotlin/
+/android/.idea/
+/android/local.properties
+/android/build/
+/android/app/build/
+
+# Never: keys, certificates, VPN profiles, backups, logs
+*.key
+*.crt
+*.pem
+*.p12
+*.pfx
+*.ovpn
+*.jks
+*.keystore
+*.backup
+*.log
+__pycache__/
